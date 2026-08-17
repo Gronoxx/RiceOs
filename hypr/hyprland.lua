@@ -271,9 +271,10 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("wl-paste --type text  --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
     hl.exec_cmd("hypridle")
-    hl.exec_cmd("mako")
-    -- A barra, o wallpaper e o overlay do Jarvis sao UMA peca so' (Fase 3/5):
-    -- hl.exec_cmd("quickshell -c " .. home .. "/.rice/shell")
+    -- A barra e as notificacoes sao uma peca so'; na Fase 5 o wallpaper com
+    -- shader entra no mesmo processo. Nada de mako: o Quickshell ja serve o
+    -- org.freedesktop.Notifications.
+    hl.exec_cmd("quickshell -p " .. home .. "/.rice/shell/shell.qml")
 end)
 
 -- ═══════════════════════════════════════════════════════ NVIDIA — escape
