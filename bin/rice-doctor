@@ -3,6 +3,9 @@
 # Roda depois de reboot, de atualizacao ou quando algo parece errado.
 
 export LC_ALL=C
+# O doctor roda em bash, que nao carrega o config.fish — garantimos o PATH aqui
+# para que `rice` seja encontrado venha de onde vier a chamada (timer, hook, tty).
+export PATH="$HOME/.rice/bin:$HOME/.local/bin:$PATH"
 ok=0; warn=0; bad=0
 
 c_ok=$'\033[32m'; c_warn=$'\033[33m'; c_bad=$'\033[31m'
@@ -35,11 +38,19 @@ fi
 section "grafico"
 if command -v nvidia-smi >/dev/null 2>&1; then
     drv=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1)
-    if [ -n "$drv" ]; then
+    if [[ "$drv" =~ ^[0-9]+\.[0-9]+ ]]; then
         vram=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader 2>/dev/null | head -1)
         pass "driver nvidia" "$drv · $vram livres"
     else
-        fail "driver nvidia" "nvidia-smi nao responde — modulo nao carregou?"
+        # Sintoma classico de driver atualizado sem reboot: o modulo do kernel
+        # ainda e' o antigo, as bibliotecas de userspace ja sao as novas.
+        loaded=$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' /proc/driver/nvidia/version 2>/dev/null | head -1)
+        pkg=$(pacman -Q nvidia-utils 2>/dev/null | awk '{print $2}')
+        if [ -n "$loaded" ] && [ -n "$pkg" ] && [[ "$pkg" != "$loaded"* ]]; then
+            fail "driver nvidia" "modulo $loaded vs pacote $pkg — REINICIE"
+        else
+            fail "driver nvidia" "nvidia-smi nao responde"
+        fi
     fi
 else
     fail "driver nvidia" "nvidia-smi ausente"
@@ -132,8 +143,9 @@ if systemctl is-active ollama >/dev/null 2>&1; then
     pass "ollama" "ativo · $models modelo(s)"
     # O modelo do Jarvis precisa caber inteiro na VRAM para valer a pena.
     free_mb=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | head -1)
-    [ -n "$free_mb" ] && [ "$free_mb" -lt 5000 ] \
-        && attn "vram livre" "${free_mb}MiB — o modelo 7B pode nao caber inteiro"
+    if [[ "$free_mb" =~ ^[0-9]+$ ]] && [ "$free_mb" -lt 5000 ]; then
+        attn "vram livre" "${free_mb}MiB — o modelo 7B pode nao caber inteiro"
+    fi
 else
     attn "ollama" "parado"
 fi
