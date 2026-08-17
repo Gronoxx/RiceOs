@@ -1,0 +1,30 @@
+[Unit]
+Description=Jarvis — assistente local
+Documentation=file:%h/.rice/README.md
+After=graphical-session.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.rice/jarvis
+ExecStart=%h/.rice/jarvis/.venv/bin/python -m jarvis.server
+Restart=on-failure
+RestartSec=5
+
+# O modelo fica carregado na VRAM entre perguntas; sem isto, cada pergunta
+# pagaria alguns segundos so' para subir o modelo de novo.
+Environment=OLLAMA_KEEP_ALIVE=30m
+Environment=PYTHONUNBUFFERED=1
+
+# Contencao em profundidade: mesmo que o supervisor tivesse um furo, o
+# servico nao alcanca o resto do sistema.
+PrivateTmp=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+NoNewPrivileges=true
+ReadWritePaths=%h
+
+[Install]
+WantedBy=default.target

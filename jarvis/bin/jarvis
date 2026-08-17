@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Jarvis — assistente local.
+#
+#   jarvis "onde estao meus pdfs?"     pergunta
+#   jarvis --sim / --nao               responde a uma confirmacao pendente
+#   jarvis --undo                      desfaz a ultima acao de arquivo
+#   jarvis --reset                     esquece a conversa
+#   jarvis --ping                      verifica se o servico esta no ar
+#   jarvis --serve                     roda o servidor em primeiro plano
+#   jarvis --test                      autoteste da camada de seguranca
+
+set -euo pipefail
+
+RICE_JARVIS="$HOME/.rice/jarvis"
+VENV_PY="$RICE_JARVIS/.venv/bin/python"
+
+if [ ! -x "$VENV_PY" ]; then
+    echo "jarvis: ambiente Python nao encontrado em $RICE_JARVIS/.venv" >&2
+    echo "        crie com:  uv venv --python 3.12 $RICE_JARVIS/.venv" >&2
+    exit 1
+fi
+
+cd "$RICE_JARVIS"
+
+case "${1:-}" in
+    --serve) exec "$VENV_PY" -m jarvis.server ;;
+    --test)  exec "$VENV_PY" -m jarvis.supervisor ;;
+    *)       exec "$VENV_PY" -m jarvis.cli "$@" ;;
+esac
