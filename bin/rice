@@ -13,6 +13,9 @@ apps consumidores (templates/*.tmpl) e recarrega tudo ao vivo, sem logout.
     rice undo                 volta ao tema anterior
     rice show <nome>          imprime a paleta no terminal
     rice render <nome>        renderiza sem aplicar (diagnostico)
+
+    rice schedule             aplica o tema da faixa de horario atual
+    rice auto on|off|status   liga/desliga a troca automatica
 """
 
 from __future__ import annotations
@@ -326,6 +329,68 @@ def cmd_render(args) -> None:
     write_configs(load_theme(args.name or current_theme() or ""), dry_run=True)
 
 
+# ---------------------------------------------------------------- automacao
+
+SCHEDULE = RICE / "schedule.toml"
+UNITS = ("rice-schedule.timer", "rice-rotate.timer")
+
+
+def load_schedule() -> list[tuple[int, str]]:
+    """Devolve [(minutos_do_dia, tema)] ordenado."""
+    if not SCHEDULE.exists():
+        die(f"{SCHEDULE} nao existe — crie-o para usar `rice schedule`")
+    with SCHEDULE.open("rb") as fh:
+        data = tomllib.load(fh)
+    slots = []
+    for slot in data.get("slots", []):
+        hour, _, minute = slot["from"].partition(":")
+        slots.append((int(hour) * 60 + int(minute or 0), slot["theme"]))
+    if not slots:
+        die("schedule.toml nao tem nenhum slot")
+    return sorted(slots)
+
+
+def cmd_schedule(args) -> None:
+    import datetime
+
+    slots = load_schedule()
+    now = datetime.datetime.now()
+    minutes = now.hour * 60 + now.minute
+
+    # A faixa vigente e' a ultima cujo inicio ja passou. Antes do primeiro
+    # slot do dia, vale o ultimo slot da vespera — por isso o [-1].
+    chosen = slots[-1][1]
+    for start, theme in slots:
+        if minutes >= start:
+            chosen = theme
+
+    if chosen == current_theme() and not args.force:
+        return  # ja esta certo; nao mexe nem notifica
+    set_theme(chosen, quiet=args.quiet)
+
+
+def systemctl(*argv: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["systemctl", "--user", *argv], capture_output=True, text=True)
+
+
+def cmd_auto(args) -> None:
+    if args.action == "status":
+        for unit in UNITS:
+            state = systemctl("is-active", unit).stdout.strip() or "inactive"
+            enabled = systemctl("is-enabled", unit).stdout.strip() or "disabled"
+            print(f"  {unit:<24} {state:<10} ({enabled})")
+        return
+
+    if args.action == "on":
+        for unit in UNITS:
+            systemctl("enable", "--now", unit)
+        print("troca automatica de tema ligada")
+    else:
+        for unit in UNITS:
+            systemctl("disable", "--now", unit)
+        print("troca automatica de tema desligada")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="rice", description="motor de temas do ambiente")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -348,6 +413,15 @@ def main() -> None:
     p_render = sub.add_parser("render", help="renderiza sem aplicar")
     p_render.add_argument("name", nargs="?")
     p_render.set_defaults(func=cmd_render)
+
+    p_sched = sub.add_parser("schedule", help="aplica o tema da faixa de horario atual")
+    p_sched.add_argument("--force", action="store_true", help="reaplica mesmo se ja estiver ativo")
+    p_sched.add_argument("--quiet", action="store_true")
+    p_sched.set_defaults(func=cmd_schedule)
+
+    p_auto = sub.add_parser("auto", help="liga/desliga a troca automatica")
+    p_auto.add_argument("action", choices=["on", "off", "status"])
+    p_auto.set_defaults(func=cmd_auto)
 
     args = parser.parse_args()
     args.func(args)

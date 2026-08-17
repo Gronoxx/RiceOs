@@ -1,0 +1,44 @@
+#!out: ~/.config/fuzzel/fuzzel.ini
+# GERADO POR `rice` — nao edite a mao. Fonte: ~/.rice/themes/{{meta.name}}.toml
+# Launcher provisorio ate o Quickshell assumir (Fase 3).
+
+[main]
+font=JetBrainsMono Nerd Font:size=12
+dpi-aware=no
+prompt="  "
+icon-theme=Papirus-Dark
+icons-enabled=yes
+fields=name,generic,comment,categories,filename,keywords
+terminal=ghostty -e
+layer=overlay
+lines=12
+width=46
+horizontal-pad=22
+vertical-pad=18
+inner-pad=8
+line-height=26
+image-size-ratio=0.9
+
+[colors]
+background={{palette.bg|nohash}}e6
+text={{palette.fg_dim|nohash}}ff
+match={{palette.accent|nohash}}ff
+selection={{palette.surface_alt|nohash}}ff
+selection-text={{palette.fg|nohash}}ff
+selection-match={{palette.accent2|nohash}}ff
+border={{palette.border_focus|nohash}}ff
+placeholder={{palette.fg_faint|nohash}}ff
+counter={{palette.fg_faint|nohash}}ff
+
+[border]
+width=2
+radius=14
+
+[dmenu]
+exit-immediately-if-empty=yes
+
+[key-bindings]
+cancel=Escape Control+g Control+c
+execute=Return KP_Enter Control+y
+prev=Up Control+p
+next=Down Control+n

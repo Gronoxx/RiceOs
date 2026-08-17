@@ -6,3 +6,5 @@ jarvis/.venv/
 jarvis/models/
 __pycache__/
 *.pyc
+shell/shaders/build/
+shell/shaders/compiled/

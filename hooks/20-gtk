@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Faz os apps GTK relerem o gtk.css recem-gerado.
+#
+# GTK nao tem "recarregar CSS" por sinal. O que funciona na pratica e' mexer
+# numa chave de tema do dconf: os apps escutam essa mudanca e reconstroem o
+# provider de estilo, o que reabre o gtk.css do disco.
+
+command -v gsettings >/dev/null 2>&1 || exit 0
+
+THEME_JSON="$HOME/.config/rice/theme.json"
+mode=dark
+if [ -r "$THEME_JSON" ]; then
+    grep -q '"mode"[[:space:]]*:[[:space:]]*"light"' "$THEME_JSON" && mode=light
+fi
+
+iface=org.gnome.desktop.interface
+if [ "$mode" = light ]; then
+    gsettings set $iface color-scheme 'prefer-light' 2>/dev/null
+    base=Adwaita
+else
+    gsettings set $iface color-scheme 'prefer-dark' 2>/dev/null
+    base=Adwaita-dark
+fi
+
+# Pulso: sai do tema e volta, forcando o reload do CSS.
+current=$(gsettings get $iface gtk-theme 2>/dev/null | tr -d "'")
+gsettings set $iface gtk-theme 'Adwaita' 2>/dev/null
+gsettings set $iface gtk-theme "${current:-$base}" 2>/dev/null
+
+exit 0

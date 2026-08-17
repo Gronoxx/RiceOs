@@ -1,0 +1,45 @@
+#!out: ~/.config/mako/config
+# GERADO POR `rice` — nao edite a mao. Fonte: ~/.rice/themes/{{meta.name}}.toml
+# Notificacoes provisorias ate o Quickshell assumir (Fase 3).
+
+font=JetBrainsMono Nerd Font 11
+background-color={{palette.surface|alpha:0.94}}
+text-color={{palette.fg}}
+border-color={{palette.border}}
+progress-color=over {{palette.accent|alpha:0.35}}
+
+width=380
+height=160
+margin=14
+padding=14,18
+border-size=2
+border-radius=14
+icon-path=/usr/share/icons/Papirus-Dark
+max-icon-size=48
+default-timeout=6000
+ignore-timeout=0
+
+anchor=top-right
+layer=overlay
+sort=-time
+max-visible=5
+
+format=<b>%s</b>\n%b
+
+[urgency=low]
+text-color={{palette.fg_dim}}
+border-color={{palette.border}}
+default-timeout=4000
+
+[urgency=normal]
+border-color={{palette.accent}}
+
+[urgency=critical]
+text-color={{palette.fg}}
+border-color={{palette.error}}
+background-color={{palette.surface|alpha:0.98}}
+default-timeout=0
+
+[category=theme]
+border-color={{palette.accent2}}
+default-timeout=2000

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Confirmacao visual da troca de tema. Util sobretudo quando a troca vem de
+# um timer (rotacao automatica) e voce nao pediu explicitamente.
+
+command -v notify-send >/dev/null 2>&1 || exit 0
+
+THEME_JSON="$HOME/.config/rice/theme.json"
+label="${RICE_THEME:-tema}"
+if [ -r "$THEME_JSON" ]; then
+    parsed=$(sed -n 's/.*"label"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$THEME_JSON" | head -1)
+    [ -n "$parsed" ] && label="$parsed"
+fi
+
+notify-send -a rice -c theme -t 2000 "$label" "tema aplicado" 2>/dev/null || true
+exit 0

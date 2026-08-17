@@ -1,0 +1,59 @@
+#!out: ~/.config/gtk-3.0/gtk.css
+/* GERADO POR `rice` — nao edite a mao. Fonte: ~/.rice/themes/{{meta.name}}.toml */
+
+@define-color theme_bg_color            {{palette.bg}};
+@define-color theme_base_color          {{palette.bg_alt}};
+@define-color theme_fg_color            {{palette.fg}};
+@define-color theme_text_color          {{palette.fg}};
+@define-color theme_selected_bg_color   {{palette.accent}};
+@define-color theme_selected_fg_color   {{palette.accent|contrast}};
+
+@define-color insensitive_bg_color      {{palette.surface}};
+@define-color insensitive_fg_color      {{palette.fg_faint}};
+@define-color insensitive_base_color    {{palette.surface}};
+
+@define-color borders                   {{palette.border}};
+@define-color unfocused_borders         {{palette.border}};
+
+@define-color warning_color             {{palette.warning}};
+@define-color error_color               {{palette.error}};
+@define-color success_color             {{palette.success}};
+
+@define-color accent_color              {{palette.accent}};
+@define-color accent_bg_color           {{palette.accent}};
+@define-color accent_fg_color           {{palette.accent|contrast}};
+
+/* libadwaita (GTK4 usa o mesmo vocabulario; mantido aqui por consistencia) */
+@define-color window_bg_color           {{palette.bg}};
+@define-color window_fg_color           {{palette.fg}};
+@define-color view_bg_color             {{palette.bg_alt}};
+@define-color view_fg_color             {{palette.fg}};
+@define-color headerbar_bg_color        {{palette.surface}};
+@define-color headerbar_fg_color        {{palette.fg}};
+@define-color popover_bg_color          {{palette.surface}};
+@define-color popover_fg_color          {{palette.fg}};
+@define-color card_bg_color             {{palette.surface}};
+@define-color card_fg_color             {{palette.fg}};
+@define-color dialog_bg_color           {{palette.surface}};
+@define-color dialog_fg_color           {{palette.fg}};
+@define-color sidebar_bg_color          {{palette.bg_alt}};
+@define-color sidebar_fg_color          {{palette.fg_dim}};
+
+/* cantos arredondados casados com o rounding do Hyprland (12px) */
+window.background,
+decoration {
+  border-radius: 12px;
+}
+
+headerbar {
+  background-color: {{palette.surface}};
+  color: {{palette.fg}};
+  border-bottom: 1px solid {{palette.border}};
+}
+
+tooltip {
+  background-color: {{palette.surface_alt}};
+  color: {{palette.fg}};
+  border: 1px solid {{palette.border}};
+  border-radius: 8px;
+}

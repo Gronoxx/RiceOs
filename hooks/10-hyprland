@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Recarrega o Hyprland apos `rice set`.
+# Sai em silencio se o Hyprland nao estiver rodando — o hook e' chamado
+# tambem quando voce troca o tema de dentro do Plasma.
+
+command -v hyprctl >/dev/null 2>&1 || exit 0
+pgrep -x Hyprland >/dev/null 2>&1 || exit 0
+
+# Quando o hook roda fora da sessao (ex.: de um timer systemd), a variavel
+# de instancia nao esta no ambiente — descobrimos pelo runtime dir.
+if [ -z "$HYPRLAND_INSTANCE_SIGNATURE" ]; then
+    runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hypr"
+    instance=$(find "$runtime" -maxdepth 1 -mindepth 1 -type d -printf '%T@ %f\n' 2>/dev/null \
+               | sort -rn | head -1 | cut -d' ' -f2)
+    [ -n "$instance" ] || exit 0
+    export HYPRLAND_INSTANCE_SIGNATURE="$instance"
+fi
+
+hyprctl reload >/dev/null 2>&1 || true

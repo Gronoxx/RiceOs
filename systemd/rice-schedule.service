@@ -1,0 +1,7 @@
+[Unit]
+Description=Aplica o tema correspondente a faixa de horario atual
+Documentation=file:%h/.rice/README.md
+
+[Service]
+Type=oneshot
+ExecStart=%h/.rice/bin/rice schedule --quiet

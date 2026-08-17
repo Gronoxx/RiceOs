@@ -1,0 +1,12 @@
+[Unit]
+Description=Verifica a cada 15 min se o tema bate com o horario
+
+[Timer]
+OnBootSec=45s
+OnUnitActiveSec=15min
+# Sem AccuracySec apertado: nao vale acordar a CPU so' para conferir tema.
+AccuracySec=1min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,29 @@
+# Tema por faixa de horario. Consumido por `rice schedule`, disparado a cada
+# 15 min pelo timer rice-schedule.timer.
+#
+# A faixa vigente e' a ultima cujo horario `from` ja passou. Antes do primeiro
+# slot do dia vale o ultimo slot da lista — por isso a madrugada e' coberta
+# sem precisar de um slot "00:00" explicito.
+#
+# Se voce nao quiser troca por horario e sim rotacao aleatoria, use so' o
+# rice-rotate.timer:  systemctl --user disable --now rice-schedule.timer
+
+[[slots]]
+from  = "06:00"
+theme = "nature-green"   # amanhecer: verde e luz filtrada
+
+[[slots]]
+from  = "09:00"
+theme = "glass-mono"     # manha de trabalho: o mais quieto, nao compete
+
+[[slots]]
+from  = "14:00"
+theme = "nocturne"       # tarde: contraste moderado, sessao longa
+
+[[slots]]
+from  = "19:00"
+theme = "ember"          # noite: quente, baixa fadiga
+
+[[slots]]
+from  = "23:00"
+theme = "neon-void"      # madrugada: alto contraste sobre quase-preto

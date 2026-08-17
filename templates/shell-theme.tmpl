@@ -1,0 +1,48 @@
+#!out: ~/.config/rice/theme.json
+{
+  "meta": {
+    "name": "{{meta.name}}",
+    "label": "{{meta.label}}",
+    "mode": "{{meta.mode}}",
+    "family": "{{meta.family}}"
+  },
+  "palette": {
+    "bg":           "{{palette.bg}}",
+    "bgAlt":        "{{palette.bg_alt}}",
+    "surface":      "{{palette.surface}}",
+    "surfaceAlt":   "{{palette.surface_alt}}",
+    "overlay":      "{{palette.overlay}}",
+    "fg":           "{{palette.fg}}",
+    "fgDim":        "{{palette.fg_dim}}",
+    "fgFaint":      "{{palette.fg_faint}}",
+    "accent":       "{{palette.accent}}",
+    "accent2":      "{{palette.accent2}}",
+    "accent3":      "{{palette.accent3}}",
+    "success":      "{{palette.success}}",
+    "warning":      "{{palette.warning}}",
+    "error":        "{{palette.error}}",
+    "info":         "{{palette.info}}",
+    "border":       "{{palette.border}}",
+    "borderFocus":  "{{palette.border_focus}}"
+  },
+  "glass": {
+    "opacity": {{glass.opacity}},
+    "blur":    {{glass.blur|int}}
+  },
+  "shader": {
+    "name":       "{{shader.name}}",
+    "speed":      {{shader.speed}},
+    "audioReact": {{shader.audio_react}},
+    "warp":       {{shader.warp}},
+    "colors": [
+      [{{palette.bg|rgbfloat}}],
+      [{{palette.surface|rgbfloat}}],
+      [{{palette.accent|rgbfloat}}],
+      [{{palette.accent2|rgbfloat}}],
+      [{{palette.accent3|rgbfloat}}]
+    ]
+  },
+  "art": {
+    "file": "{{art.file}}"
+  }
+}

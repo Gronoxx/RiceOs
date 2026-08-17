@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# rice-doctor — diagnostico do ambiente.
+# Roda depois de reboot, de atualizacao ou quando algo parece errado.
+
+export LC_ALL=C
+ok=0; warn=0; bad=0
+
+c_ok=$'\033[32m'; c_warn=$'\033[33m'; c_bad=$'\033[31m'
+c_dim=$'\033[2m';  c_b=$'\033[1m';    c_r=$'\033[0m'
+
+section() { printf "\n${c_b}%s${c_r}\n" "$1"; }
+pass()    { printf "  ${c_ok}OK  ${c_r} %-26s %s\n" "$1" "$2"; ok=$((ok+1)); }
+attn()    { printf "  ${c_warn}!   ${c_r} %-26s %s\n" "$1" "$2"; warn=$((warn+1)); }
+fail()    { printf "  ${c_bad}X   ${c_r} %-26s %s\n" "$1" "$2"; bad=$((bad+1)); }
+note()    { printf "  ${c_dim}    %-26s %s${c_r}\n" "$1" "$2"; }
+
+# ─────────────────────────────────────────────────────── sistema
+section "sistema"
+note "kernel" "$(uname -r)"
+note "uptime" "$(uptime -p 2>/dev/null | sed 's/^up //')"
+
+pend=$(pacman -Qu 2>/dev/null | wc -l)
+if   [ "$pend" -eq 0 ];   then pass "pacotes" "tudo atualizado"
+elif [ "$pend" -lt 50 ];  then attn "pacotes" "$pend atualizacoes pendentes"
+else                           fail "pacotes" "$pend pendentes — sistema desatualizado"
+fi
+
+avail=$(df --output=avail -BG / | tail -1 | tr -dc '0-9')
+if   [ "$avail" -ge 5 ]; then pass "disco /" "${avail}G livres"
+elif [ "$avail" -ge 2 ]; then attn "disco /" "${avail}G livres — apertado"
+else                          fail "disco /" "${avail}G livres — critico"
+fi
+
+# ─────────────────────────────────────────────────────── grafico
+section "grafico"
+if command -v nvidia-smi >/dev/null 2>&1; then
+    drv=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1)
+    if [ -n "$drv" ]; then
+        vram=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader 2>/dev/null | head -1)
+        pass "driver nvidia" "$drv · $vram livres"
+    else
+        fail "driver nvidia" "nvidia-smi nao responde — modulo nao carregou?"
+    fi
+else
+    fail "driver nvidia" "nvidia-smi ausente"
+fi
+
+# O modulo do kernel precisa casar com o kernel em uso; se o pacote nvidia
+# foi atualizado sem reboot, o modulo antigo continua carregado.
+if lsmod 2>/dev/null | grep -q '^nvidia'; then
+    pass "modulo nvidia" "carregado"
+else
+    fail "modulo nvidia" "NAO carregado"
+fi
+
+[ -n "$WAYLAND_DISPLAY" ] && pass "sessao" "wayland · ${XDG_CURRENT_DESKTOP:-?}" \
+                          || attn "sessao" "${XDG_SESSION_TYPE:-desconhecida}"
+
+# ─────────────────────────────────────────────────────── audio
+section "audio"
+if systemctl --user is-active pipewire >/dev/null 2>&1; then
+    sinks=$(pactl list short sinks 2>/dev/null | wc -l)
+    pass "pipewire" "ativo · $sinks saida(s)"
+else
+    fail "pipewire" "parado"
+fi
+
+if systemctl is-active bluetooth >/dev/null 2>&1; then
+    if timeout 5 bluetoothctl show 2>/dev/null | grep -q "Powered: yes"; then
+        paired=$(timeout 5 bluetoothctl devices Paired 2>/dev/null | wc -l)
+        pass "bluetooth" "ligado · $paired pareado(s)"
+    else
+        attn "bluetooth" "servico ativo mas controlador desligado"
+    fi
+    # Confirma que o fone conectado esta em A2DP, nao no perfil de telefone.
+    bt_sink=$(pactl list sinks 2>/dev/null | grep -A40 "bluez" | grep -m1 "api.bluez5.codec" | cut -d'"' -f2)
+    [ -n "$bt_sink" ] && note "codec BT ativo" "$bt_sink"
+else
+    fail "bluetooth" "servico parado"
+fi
+
+# ─────────────────────────────────────────────────────── ambiente
+section "ambiente"
+for bin in ghostty fish starship eza bat zoxide yazi btop rice; do
+    command -v "$bin" >/dev/null 2>&1 && ok=$((ok+1)) || fail "$bin" "ausente"
+done
+pass "terminal" "ghostty + fish + starship"
+
+if command -v Hyprland >/dev/null 2>&1; then
+    if pgrep -x Hyprland >/dev/null 2>&1; then
+        pass "hyprland" "$(Hyprland --version 2>/dev/null | head -1 | awk '{print $2}') · rodando"
+    else
+        attn "hyprland" "instalado, nao esta em uso"
+    fi
+else
+    attn "hyprland" "nao instalado"
+fi
+
+if command -v quickshell >/dev/null 2>&1; then
+    pgrep -x quickshell >/dev/null 2>&1 \
+        && pass "quickshell" "rodando" \
+        || attn "quickshell" "instalado, nao esta rodando"
+else
+    attn "quickshell" "nao instalado"
+fi
+
+# ─────────────────────────────────────────────────────── temas
+section "temas"
+theme=$(rice current 2>/dev/null)
+count=$(find "$HOME/.rice/themes" -name '*.toml' 2>/dev/null | wc -l)
+[ -n "$theme" ] && pass "tema ativo" "$theme (de $count)" || fail "tema ativo" "nenhum aplicado"
+
+missing=0
+for f in ~/.config/ghostty/theme-rice ~/.config/hypr/colors.conf \
+         ~/.config/rice/theme.json ~/.config/fuzzel/fuzzel.ini \
+         ~/.config/mako/config ~/.config/gtk-3.0/gtk.css ~/.config/gtk-4.0/gtk.css; do
+    [ -f "$f" ] || { fail "config" "${f/$HOME/\~} ausente"; missing=$((missing+1)); }
+done
+[ "$missing" -eq 0 ] && pass "configs geradas" "7/7 presentes"
+
+shaders=$(find "$HOME/.rice/shell/shaders/compiled" -name '*.qsb' 2>/dev/null | wc -l)
+srcs=$(find "$HOME/.rice/shell/shaders/src" -name '*.frag' 2>/dev/null | wc -l)
+if   [ "$shaders" -eq 0 ];        then attn "shaders" "$srcs fonte(s), nenhum compilado — rode shell/shaders/build.sh"
+elif [ "$shaders" -lt "$srcs" ];  then attn "shaders" "$shaders/$srcs compilados"
+else                                   pass "shaders" "$shaders compilados"
+fi
+
+# ─────────────────────────────────────────────────────── ia local
+section "ia local"
+if systemctl is-active ollama >/dev/null 2>&1; then
+    models=$(ollama list 2>/dev/null | tail -n +2 | wc -l)
+    pass "ollama" "ativo · $models modelo(s)"
+    # O modelo do Jarvis precisa caber inteiro na VRAM para valer a pena.
+    free_mb=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | head -1)
+    [ -n "$free_mb" ] && [ "$free_mb" -lt 5000 ] \
+        && attn "vram livre" "${free_mb}MiB — o modelo 7B pode nao caber inteiro"
+else
+    attn "ollama" "parado"
+fi
+
+# ─────────────────────────────────────────────────────── seguranca
+section "seguranca"
+if grep -q "GITHUB_TOKEN" ~/.bashrc 2>/dev/null; then
+    fail "token exposto" "GITHUB_TOKEN em texto plano no ~/.bashrc"
+else
+    pass "bashrc" "sem segredo em texto plano"
+fi
+
+# ─────────────────────────────────────────────────────── resumo
+printf "\n${c_b}%d ok · %d aviso(s) · %d problema(s)${c_r}\n\n" "$ok" "$warn" "$bad"
+[ "$bad" -gt 0 ] && exit 1
+exit 0

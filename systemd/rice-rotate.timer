@@ -1,0 +1,10 @@
+[Unit]
+Description=Rotacao aleatoria de tema
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=45min
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

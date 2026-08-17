@@ -1,0 +1,7 @@
+[Unit]
+Description=Sorteia um tema diferente do atual
+Documentation=file:%h/.rice/README.md
+
+[Service]
+Type=oneshot
+ExecStart=%h/.rice/bin/rice random
