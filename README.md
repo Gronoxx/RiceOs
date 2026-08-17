@@ -100,9 +100,43 @@ Claude Code nao mudam de comportamento. O `fish` e' lancado pelo Ghostty via
 - [x] Fase 0 — limpeza de disco, Bluetooth, repo
 - [x] Fase 1 — terminal (Ghostty, fish, starship, ferramentas)
 - [x] Fase 2 — Hyprland (config Lua, valida com 0 erros)
-- [ ] Fase 3 — Quickshell (barra, launcher, notificacoes)
-- [ ] Fase 4 — motor de temas completo (GTK, Qt, Zen, gatilhos automaticos)
-- [ ] Fase 5 — shader wallpaper reativo
-- [ ] Fase 6 — Jarvis
-- [ ] Fase 7 — Zen Browser
+- [x] Fase 3 — Quickshell: barra, notificacoes, paineis de audio e bluetooth
+- [x] Fase 4 — motor de temas (10 consumidores, gatilhos por horario e rotacao)
+- [x] Fase 5 — shader wallpaper reativo (10 shaders)
+- [x] Fase 6 — Jarvis (texto + push-to-talk, supervisor de seguranca)
+- [x] Fase 7 — Zen Browser (falta rodar `rice-setup-zen` apos o 1o uso)
 - [ ] Fase 8 — SSD / Windows (sessao dedicada, com backup)
+
+## Atalhos
+
+| Tecla | Acao |
+|---|---|
+| `Super`+`Enter` | terminal |
+| `Super`+`R` | launcher |
+| `Super`+`T` / `Shift`+`T` | proximo / anterior tema |
+| `Super`+`A` | Jarvis por texto |
+| `Super`+`V` (segurar) | Jarvis por voz |
+| `Super`+`Q` | fecha janela · `Super`+`Shift`+`Q` sai |
+| `Super`+`1`..`0` | workspaces |
+| `Super`+`C` | historico de area de transferencia |
+| `Print` | recorte de tela |
+
+## Jarvis
+
+```bash
+jarvis "onde estao meus pdfs?"    # pergunta
+jarvis --sim | --nao              # responde a uma confirmacao
+jarvis --undo                     # desfaz a ultima acao de arquivo
+jarvis --test                     # autoteste da camada de seguranca
+```
+
+O modelo nunca executa nada: propoe, e o supervisor decide. Leitura e busca
+sao livres; qualquer alteracao em disco mostra o comando exato e espera
+aprovacao; `rm`, `sudo`, `chmod` e shell arbitrario sao recusados sempre.
+Tudo vai para `~/.local/share/jarvis/actions.jsonl`, com desfazer.
+
+## Diagnostico
+
+```bash
+rice-doctor      # estado do ambiente inteiro
+```
