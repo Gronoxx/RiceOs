@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+"""
+rice — motor de temas do ambiente.
+
+Uma fonte unica de verdade (themes/<nome>.toml) gera os configs de todos os
+apps consumidores (templates/*.tmpl) e recarrega tudo ao vivo, sem logout.
+
+    rice list                 lista os temas disponiveis
+    rice current              mostra o tema ativo
+    rice set <nome>           aplica um tema
+    rice next / prev          anda no ciclo de temas
+    rice random               sorteia um tema diferente do atual
+    rice undo                 volta ao tema anterior
+    rice show <nome>          imprime a paleta no terminal
+    rice render <nome>        renderiza sem aplicar (diagnostico)
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+RICE = Path(os.environ.get("RICE_HOME", Path.home() / ".rice"))
+THEMES = RICE / "themes"
+TEMPLATES = RICE / "templates"
+HOOKS = RICE / "hooks"
+STATE = RICE / "state"
+
+# ---------------------------------------------------------------- cores/util
+
+def die(msg: str) -> None:
+    print(f"rice: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def hex_to_rgb(value: str) -> tuple[int, int, int]:
+    v = value.lstrip("#")
+    if len(v) == 3:
+        v = "".join(c * 2 for c in v)
+    if len(v) != 6:
+        raise ValueError(f"cor invalida: {value!r}")
+    return int(v[0:2], 16), int(v[2:4], 16), int(v[4:6], 16)
+
+
+def relative_luminance(value: str) -> float:
+    """Luminancia relativa WCAG — usada para decidir texto claro/escuro."""
+    def channel(c: int) -> float:
+        s = c / 255
+        return s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4
+    r, g, b = hex_to_rgb(value)
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+
+
+def mix(a: str, b: str, t: float) -> str:
+    """Interpola duas cores hex. t=0 -> a, t=1 -> b."""
+    ar, ag, ab = hex_to_rgb(a)
+    br, bg, bb = hex_to_rgb(b)
+    return "#%02X%02X%02X" % (
+        round(ar + (br - ar) * t),
+        round(ag + (bg - ag) * t),
+        round(ab + (bb - ab) * t),
+    )
+
+# ---------------------------------------------------------------- filtros
+
+def apply_filter(value, spec: str):
+    """Filtros de formatacao, para servir formatos diferentes de config."""
+    name, _, arg = spec.partition(":")
+    name = name.strip().lower()
+
+    # filtros numericos (glass.opacity etc.)
+    if name == "pct":
+        return str(round(float(value) * 100))
+    if name == "int":
+        return str(int(round(float(value))))
+
+    text = str(value)
+    if name in {"nohash", "bare"}:
+        return text.lstrip("#")
+    if name == "lower":
+        return text.lower()
+    if name == "upper":
+        return text.upper()
+
+    # a partir daqui, tratamos como cor
+    if name == "rgb":
+        return "{}, {}, {}".format(*hex_to_rgb(text))
+    if name == "rgbraw":
+        return "{} {} {}".format(*hex_to_rgb(text))
+    if name == "rgbfloat":
+        return "{:.4f}, {:.4f}, {:.4f}".format(*(c / 255 for c in hex_to_rgb(text)))
+    if name == "0x":
+        return "0x" + text.lstrip("#").upper()
+    if name == "hypr":
+        # Hyprland: rgba(1a1b26ff)
+        alpha = arg or "ff"
+        if "." in alpha:  # aceita 0.8 alem de ff
+            alpha = "%02x" % round(float(alpha) * 255)
+        return f"rgba({text.lstrip('#').lower()}{alpha})"
+    if name == "hyprsolid":
+        return f"rgb({text.lstrip('#').lower()})"
+    if name == "alpha":
+        a = float(arg or "1")
+        return "rgba({}, {}, {}, {})".format(*hex_to_rgb(text), a)
+    if name == "mix":
+        # mix:#FFFFFF:0.2  -> clareia 20% em direcao ao branco
+        other, _, amount = arg.partition(":")
+        return mix(text, other, float(amount or "0.5"))
+    if name == "contrast":
+        # devolve preto ou branco, o que tiver mais contraste sobre a cor
+        return "#000000" if relative_luminance(text) > 0.35 else "#FFFFFF"
+
+    raise ValueError(f"filtro desconhecido: {spec!r}")
+
+
+PLACEHOLDER = re.compile(r"\{\{\s*([a-zA-Z0-9_]+)\.([a-zA-Z0-9_]+)\s*((?:\|[^}]+)?)\}\}")
+
+
+def render(text: str, theme: dict) -> str:
+    def substitute(m: re.Match) -> str:
+        section, key, filters = m.group(1), m.group(2), m.group(3)
+        if section not in theme:
+            die(f"secao [{section}] nao existe no tema {theme['meta']['name']!r}")
+        if key not in theme[section]:
+            die(f"chave {section}.{key} nao existe no tema {theme['meta']['name']!r}")
+        value = theme[section][key]
+        for spec in (f for f in filters.split("|") if f.strip()):
+            value = apply_filter(value, spec)
+        return str(value)
+
+    return PLACEHOLDER.sub(substitute, text)
+
+# ---------------------------------------------------------------- temas
+
+def load_theme(name: str) -> dict:
+    path = THEMES / f"{name}.toml"
+    if not path.exists():
+        die(f"tema {name!r} nao existe. veja: rice list")
+    with path.open("rb") as fh:
+        theme = tomllib.load(fh)
+    theme.setdefault("meta", {}).setdefault("name", name)
+    return theme
+
+
+def list_themes() -> list[str]:
+    return sorted(p.stem for p in THEMES.glob("*.toml"))
+
+
+def current_theme() -> str | None:
+    marker = STATE / "current"
+    return marker.read_text().strip() if marker.exists() else None
+
+# ---------------------------------------------------------------- aplicacao
+
+def parse_template(path: Path) -> tuple[Path, str]:
+    """A primeira linha declara o destino:  #!out: ~/.config/foo/bar"""
+    raw = path.read_text()
+    first, _, body = raw.partition("\n")
+    if not first.startswith("#!out:"):
+        die(f"template {path.name} nao declara destino na 1a linha (#!out: ...)")
+    dest = Path(os.path.expanduser(first.split(":", 1)[1].strip()))
+    return dest, body
+
+
+def write_configs(theme: dict, dry_run: bool = False) -> list[Path]:
+    written = []
+    for tmpl in sorted(TEMPLATES.glob("*.tmpl")):
+        dest, body = parse_template(tmpl)
+        output = render(body, theme)
+        if dry_run:
+            print(f"--- {tmpl.name} -> {dest} " + "-" * 20)
+            print(output)
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(output)
+        written.append(dest)
+    return written
+
+
+def reload_terminals(theme: dict) -> int:
+    """
+    Troca as cores de terminais JA ABERTOS via sequencias OSC, sem reiniciar.
+    OSC 4;N = cor ANSI N · OSC 10 = foreground · 11 = background · 12 = cursor
+    """
+    ansi_order = [
+        "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
+        "bright_black", "bright_red", "bright_green", "bright_yellow",
+        "bright_blue", "bright_magenta", "bright_cyan", "bright_white",
+    ]
+    parts = [
+        f"\033]4;{i};{theme['ansi'][k]}\033\\"
+        for i, k in enumerate(ansi_order)
+        if k in theme.get("ansi", {})
+    ]
+    palette = theme["palette"]
+    parts += [
+        f"\033]10;{palette['fg']}\033\\",
+        f"\033]11;{palette['bg']}\033\\",
+        f"\033]12;{palette['accent']}\033\\",
+    ]
+    payload = "".join(parts)
+
+    count = 0
+    my_uid = os.getuid()
+    for pts in sorted(Path("/dev/pts").glob("[0-9]*")):
+        try:
+            if pts.stat().st_uid != my_uid:
+                continue
+            with pts.open("w") as fh:
+                fh.write(payload)
+            count += 1
+        except OSError:
+            continue  # pts ocupado ou sem permissao — nao e' erro fatal
+    return count
+
+
+def run_hooks(theme_name: str) -> None:
+    """Cada consumidor mais complexo (Hyprland, Quickshell, GTK) tem seu hook."""
+    if not HOOKS.is_dir():
+        return
+    for hook in sorted(HOOKS.iterdir()):
+        if not (hook.is_file() and os.access(hook, os.X_OK)):
+            continue
+        try:
+            subprocess.run(
+                [str(hook), theme_name],
+                timeout=10,
+                capture_output=True,
+                env={**os.environ, "RICE_THEME": theme_name, "RICE_HOME": str(RICE)},
+            )
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            print(f"rice: hook {hook.name} falhou: {exc}", file=sys.stderr)
+
+
+def set_theme(name: str, quiet: bool = False) -> None:
+    theme = load_theme(name)
+    previous = current_theme()
+
+    written = write_configs(theme)
+    terminals = reload_terminals(theme)
+
+    STATE.mkdir(parents=True, exist_ok=True)
+    if previous and previous != name:
+        (STATE / "previous").write_text(previous + "\n")
+    (STATE / "current").write_text(name + "\n")
+
+    run_hooks(name)
+
+    if not quiet:
+        label = theme["meta"].get("label", name)
+        print(f"\033[1m{label}\033[0m aplicado "
+              f"· {len(written)} config(s) · {terminals} terminal(is) ao vivo")
+
+# ---------------------------------------------------------------- comandos
+
+def cmd_list(_args) -> None:
+    active = current_theme()
+    for name in list_themes():
+        theme = load_theme(name)
+        meta = theme["meta"]
+        mark = "\033[1;32m●\033[0m" if name == active else " "
+        swatch = "".join(
+            "\033[48;2;{};{};{}m  \033[0m".format(*hex_to_rgb(theme["palette"][k]))
+            for k in ("bg", "surface", "accent", "accent2", "accent3", "fg")
+        )
+        print(f"{mark} {swatch}  \033[1m{meta.get('label', name):<14}\033[0m "
+              f"\033[2m{name:<14}\033[0m {meta.get('description', '')}")
+
+
+def cmd_current(_args) -> None:
+    print(current_theme() or "(nenhum)")
+
+
+def cmd_set(args) -> None:
+    set_theme(args.name)
+
+
+def cmd_cycle(args) -> None:
+    names = list_themes()
+    if not names:
+        die("nenhum tema encontrado")
+    active = current_theme()
+    index = names.index(active) if active in names else -1
+    step = -1 if args.command == "prev" else 1
+    set_theme(names[(index + step) % len(names)])
+
+
+def cmd_random(_args) -> None:
+    names = [n for n in list_themes() if n != current_theme()]
+    if not names:
+        die("nenhum outro tema disponivel")
+    set_theme(random.choice(names))
+
+
+def cmd_undo(_args) -> None:
+    marker = STATE / "previous"
+    if not marker.exists():
+        die("nao ha tema anterior registrado")
+    set_theme(marker.read_text().strip())
+
+
+def cmd_show(args) -> None:
+    theme = load_theme(args.name or current_theme() or "")
+    meta = theme["meta"]
+    print(f"\n  \033[1m{meta.get('label')}\033[0m  \033[2m{meta.get('name')}\033[0m")
+    print(f"  \033[2m{meta.get('description', '')}\033[0m\n")
+    for section in ("palette", "ansi"):
+        if section not in theme:
+            continue
+        print(f"  \033[1m[{section}]\033[0m")
+        for key, value in theme[section].items():
+            r, g, b = hex_to_rgb(value)
+            fg = "0;0;0" if relative_luminance(value) > 0.35 else "255;255;255"
+            print(f"    \033[48;2;{r};{g};{b}m\033[38;2;{fg}m {value} \033[0m  {key}")
+        print()
+
+
+def cmd_render(args) -> None:
+    write_configs(load_theme(args.name or current_theme() or ""), dry_run=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="rice", description="motor de temas do ambiente")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("list", help="lista os temas").set_defaults(func=cmd_list)
+    sub.add_parser("current", help="tema ativo").set_defaults(func=cmd_current)
+    sub.add_parser("next", help="proximo tema").set_defaults(func=cmd_cycle)
+    sub.add_parser("prev", help="tema anterior").set_defaults(func=cmd_cycle)
+    sub.add_parser("random", help="sorteia um tema").set_defaults(func=cmd_random)
+    sub.add_parser("undo", help="volta ao tema anterior").set_defaults(func=cmd_undo)
+
+    p_set = sub.add_parser("set", help="aplica um tema")
+    p_set.add_argument("name")
+    p_set.set_defaults(func=cmd_set)
+
+    p_show = sub.add_parser("show", help="imprime a paleta")
+    p_show.add_argument("name", nargs="?")
+    p_show.set_defaults(func=cmd_show)
+
+    p_render = sub.add_parser("render", help="renderiza sem aplicar")
+    p_render.add_argument("name", nargs="?")
+    p_render.set_defaults(func=cmd_render)
+
+    args = parser.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

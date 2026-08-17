@@ -1,0 +1,8 @@
+state/
+art/*.png
+art/*.jpg
+art/*.webp
+jarvis/.venv/
+jarvis/models/
+__pycache__/
+*.pyc

@@ -1,0 +1,56 @@
+[meta]
+name        = "nocturne"
+label       = "Nocturne"
+mode        = "dark"
+description = "Azul-noite pastel. Contraste moderado, baixa fadiga — para sessoes longas."
+family      = "palette"
+
+[palette]
+bg           = "#1A1B26"
+bg_alt       = "#16161E"
+surface      = "#24283B"
+surface_alt  = "#2F3549"
+overlay      = "#414868"
+fg           = "#C0CAF5"
+fg_dim       = "#9AA5CE"
+fg_faint     = "#565F89"
+accent       = "#7AA2F7"
+accent2      = "#BB9AF7"
+accent3      = "#9ECE6A"
+success      = "#9ECE6A"
+warning      = "#E0AF68"
+error        = "#F7768E"
+info         = "#7DCFFF"
+border       = "#3B4261"
+border_focus = "#7AA2F7"
+
+[ansi]
+black          = "#15161E"
+red            = "#F7768E"
+green          = "#9ECE6A"
+yellow         = "#E0AF68"
+blue           = "#7AA2F7"
+magenta        = "#BB9AF7"
+cyan           = "#7DCFFF"
+white          = "#A9B1D6"
+bright_black   = "#414868"
+bright_red     = "#FF7A93"
+bright_green   = "#B9F27C"
+bright_yellow  = "#FF9E64"
+bright_blue    = "#7DA6FF"
+bright_magenta = "#C7A9FF"
+bright_cyan    = "#0DB9D7"
+bright_white   = "#C0CAF5"
+
+[glass]
+opacity = 0.86
+blur    = 28
+
+[shader]
+name        = "aurora"
+speed       = 0.25
+audio_react = 0.5
+warp        = 0.30
+
+[art]
+file = ""

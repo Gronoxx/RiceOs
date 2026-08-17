@@ -1,0 +1,56 @@
+[meta]
+name        = "ember"
+label       = "Ember"
+mode        = "dark"
+description = "Ambar, verde-salvia e rosa seco sobre carvao. Quente, analogico, madrugada."
+family      = "palette"
+
+[palette]
+bg           = "#1D2021"
+bg_alt       = "#161819"
+surface      = "#282828"
+surface_alt  = "#32302F"
+overlay      = "#504945"
+fg           = "#EBDBB2"
+fg_dim       = "#BDAE93"
+fg_faint     = "#7C6F64"
+accent       = "#FE8019"
+accent2      = "#8EC07C"
+accent3      = "#D3869B"
+success      = "#B8BB26"
+warning      = "#FABD2F"
+error        = "#FB4934"
+info         = "#83A598"
+border       = "#3C3836"
+border_focus = "#FE8019"
+
+[ansi]
+black          = "#282828"
+red            = "#CC241D"
+green          = "#98971A"
+yellow         = "#D79921"
+blue           = "#458588"
+magenta        = "#B16286"
+cyan           = "#689D6A"
+white          = "#A89984"
+bright_black   = "#928374"
+bright_red     = "#FB4934"
+bright_green   = "#B8BB26"
+bright_yellow  = "#FABD2F"
+bright_blue    = "#83A598"
+bright_magenta = "#D3869B"
+bright_cyan    = "#8EC07C"
+bright_white   = "#EBDBB2"
+
+[glass]
+opacity = 0.90
+blur    = 22
+
+[shader]
+name        = "ember"
+speed       = 0.20
+audio_react = 0.45
+warp        = 0.25
+
+[art]
+file = ""

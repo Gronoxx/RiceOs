@@ -1,0 +1,62 @@
+# Ghostty — config estavel. As CORES vivem em theme-rice, gerado por `rice`.
+# Este arquivo e' versionado; theme-rice nao e'.
+
+config-file = theme-rice
+
+# ---------------------------------------------------------------- tipografia
+font-family        = JetBrainsMono Nerd Font
+font-family-bold   = JetBrainsMono Nerd Font
+font-family-italic = JetBrainsMono Nerd Font
+font-size          = 11.5
+font-thicken       = true
+
+# Ligaduras do JetBrains Mono: uteis em codigo (-> => != >=), atrapalham
+# quando voce esta lendo saida de terminal alinhada. Ficam ligadas.
+font-feature = calt
+font-feature = liga
+
+adjust-cell-height = 12%
+
+# ---------------------------------------------------------------- janela
+window-padding-x        = 14
+window-padding-y        = 10
+window-padding-balance  = true
+window-decoration       = none
+window-theme            = ghostty
+window-inherit-working-directory = true
+
+# Sem barra de abas: o compositor ja gerencia janelas. Splits ficam.
+gtk-tabs-location     = hidden
+gtk-titlebar          = false
+gtk-single-instance   = true
+
+# ---------------------------------------------------------------- cursor
+cursor-style           = bar
+cursor-style-blink     = false
+mouse-hide-while-typing = true
+
+# ---------------------------------------------------------------- scrollback
+scrollback-limit = 100000
+copy-on-select   = clipboard
+
+# ---------------------------------------------------------------- shell
+# O fish roda aqui SEM trocar seu shell de login: $SHELL continua bash, entao
+# scripts, cron, ssh e o Claude Code nao mudam de comportamento. Quando voce
+# tiver certeza de que gostou:   chsh -s /usr/bin/fish
+command                    = /usr/bin/fish
+shell-integration          = fish
+shell-integration-features = cursor,sudo,title
+
+# ---------------------------------------------------------------- teclas
+keybind = ctrl+shift+enter=new_split:right
+keybind = ctrl+shift+backslash=new_split:down
+keybind = ctrl+shift+w=close_surface
+keybind = ctrl+shift+h=goto_split:left
+keybind = ctrl+shift+j=goto_split:bottom
+keybind = ctrl+shift+k=goto_split:top
+keybind = ctrl+shift+l=goto_split:right
+keybind = ctrl+shift+z=toggle_split_zoom
+keybind = ctrl+shift+p=toggle_command_palette
+keybind = ctrl+plus=increase_font_size:1
+keybind = ctrl+minus=decrease_font_size:1
+keybind = ctrl+zero=reset_font_size
