@@ -1,25 +1,58 @@
 #!/usr/bin/env bash
-# Aplica o esquema de cores no Plasma, para o tema valer no sistema inteiro
-# (painel, menu de aplicativos, Dolphin, dialogos, decoracao de janela) e nao
-# so' no terminal.
+# Aplica o tema no Plasma inteiro: painel, menu de aplicativos, Dolphin,
+# dialogos e decoracao de janela.
 #
-# Sai em silencio fora do Plasma — o hook tambem roda quando voce troca o tema
-# de dentro do Hyprland.
+# Duas coisas precisam mudar, nao uma:
+#
+#   1. O ESQUEMA DE CORES (~/.local/share/color-schemes/Rice.colors)
+#   2. A COR DE DESTAQUE (kdeglobals -> General/AccentColor)
+#
+# O item 2 e' o que nao e' obvio: o Plasma 6 aplica a cor de destaque POR CIMA
+# do esquema. Sem ajusta-la, o fundo segue o tema mas selecoes, hovers e
+# realces continuam na cor antiga — foi exatamente o "ainda esta roxo".
+#
+# Sai em silencio fora do Plasma: este hook tambem roda a partir do Hyprland.
 
 command -v plasma-apply-colorscheme >/dev/null 2>&1 || exit 0
 pgrep -x plasmashell >/dev/null 2>&1 || exit 0
 
 SCHEME="$HOME/.local/share/color-schemes/Rice.colors"
+THEME_JSON="$HOME/.config/rice/theme.json"
 [ -r "$SCHEME" ] || exit 0
 
-current=$(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2>/dev/null)
-
-if [ "$current" = "Rice" ]; then
-    # O Plasma so' recarrega quando o NOME do esquema muda; como o nosso e'
-    # sempre "Rice" e apenas o conteudo do arquivo muda, damos um pulo por
-    # outro esquema para forcar a releitura.
-    plasma-apply-colorscheme BreezeDark >/dev/null 2>&1
+# ── 1. cor de destaque, extraida do tema ativo ────────────────────────────
+if [ -r "$THEME_JSON" ]; then
+    accent_rgb=$(python3 - "$THEME_JSON" <<'PY' 2>/dev/null
+import json, sys
+accent = json.load(open(sys.argv[1]))["palette"]["accent"].lstrip("#")
+print("%d,%d,%d" % tuple(int(accent[i:i+2], 16) for i in (0, 2, 4)))
+PY
+)
+    if [ -n "$accent_rgb" ]; then
+        kwriteconfig6 --file kdeglobals --group General --key AccentColor "$accent_rgb"
+        # Impede o Plasma de recalcular o destaque a partir do papel de parede
+        # e sobrescrever o que acabamos de definir.
+        kwriteconfig6 --file kdeglobals --group General --key accentColorFromWallpaper false
+        kwriteconfig6 --file kdeglobals --group General --key LastUsedCustomAccent "$accent_rgb"
+    fi
 fi
 
+# ── 2. esquema de cores ───────────────────────────────────────────────────
+current=$(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2>/dev/null)
+if [ "$current" = "Rice" ]; then
+    # O Plasma so' recarrega quando o NOME do esquema muda; o nosso e' sempre
+    # "Rice" e apenas o conteudo muda, entao damos um pulo por outro esquema.
+    plasma-apply-colorscheme BreezeDark >/dev/null 2>&1
+fi
 plasma-apply-colorscheme Rice >/dev/null 2>&1
+
+# ── 3. avisa os apps Qt que as cores mudaram ──────────────────────────────
+# Sem isto, janelas ja abertas (Dolphin, Konsole) so' pegam o tema novo ao
+# serem reiniciadas.
+if command -v qdbus6 >/dev/null 2>&1; then
+    qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+fi
+dbus-send --session --type=signal /KGlobalSettings \
+    org.kde.KGlobalSettings.notifyChange int32:0 int32:0 >/dev/null 2>&1 || true
+
 exit 0
