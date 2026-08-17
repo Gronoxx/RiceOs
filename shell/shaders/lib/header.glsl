@@ -31,6 +31,11 @@ layout(std140, binding = 0) uniform buf {
     vec4  c2;            // accent
     vec4  c3;            // accent2
     vec4  c4;            // accent3
+
+    // 0 quando o tema nao tem PNG de silhueta; 1 quando a imagem carregou.
+    // Os shaders de personagem multiplicam a composicao da arte por isto,
+    // entao o tema roda igual antes e depois de voce colocar o arquivo.
+    float artAmount;
 };
 
 // A textura da arte do personagem. Quando o tema nao tem PNG, o QML entrega

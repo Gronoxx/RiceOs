@@ -11,6 +11,12 @@ ShellRoot {
     // Uma barra por monitor. Hoje e' um so' (HDMI-A-1), mas Variants faz a
     // coisa certa se voce plugar outro. O delegate recebe cada item do model
     // como `modelData` — daqui vem o `required property var modelData` do Bar.
+    // O wallpaper vem primeiro: fica na layer de fundo, atras de tudo.
+    Variants {
+        model: Quickshell.screens
+        Wallpaper {}
+    }
+
     Variants {
         model: Quickshell.screens
         Bar {}
