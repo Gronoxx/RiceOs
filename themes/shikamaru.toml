@@ -1,0 +1,56 @@
+[meta]
+name        = "shikamaru"
+label       = "Shikamaru"
+mode        = "dark"
+description = "Verde-sombra e fumaca. As sombras se estendem em angulos retos e recuam."
+family      = "character"
+
+[palette]
+bg           = "#0B0D0B"
+bg_alt       = "#070907"
+surface      = "#151815"
+surface_alt  = "#1F241F"
+overlay      = "#333B33"
+fg           = "#DDE3DC"
+fg_dim       = "#AAB5A8"
+fg_faint     = "#6A756A"
+accent       = "#6B8F71"
+accent2      = "#9CAF88"
+accent3      = "#C4CFB8"
+success      = "#8FBF7F"
+warning      = "#D9C179"
+error        = "#C97064"
+info         = "#7FA8A0"
+border       = "#232823"
+border_focus = "#6B8F71"
+
+[ansi]
+black          = "#151815"
+red            = "#C97064"
+green          = "#6B8F71"
+yellow         = "#D9C179"
+blue           = "#7FA8A0"
+magenta        = "#A08FA8"
+cyan           = "#8FB0A8"
+white          = "#B8C0B6"
+bright_black   = "#333B33"
+bright_red     = "#DB8B7E"
+bright_green   = "#9CAF88"
+bright_yellow  = "#E5D094"
+bright_blue    = "#9CC0B8"
+bright_magenta = "#BCAAC4"
+bright_cyan    = "#A8C8C0"
+bright_white   = "#DDE3DC"
+
+[glass]
+opacity = 0.88
+blur    = 24
+
+[shader]
+name        = "kagemane"
+speed       = 0.15
+audio_react = 0.30
+warp        = 0.40
+
+[art]
+file = "art/shikamaru.png"

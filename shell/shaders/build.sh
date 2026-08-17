@@ -35,7 +35,7 @@ for src in "${targets[@]}"; do
     merged="build/$name.frag"
     out="compiled/$name.frag.qsb"
 
-    cat lib/header.glsl lib/noise.glsl "$src" > "$merged"
+    cat lib/header.glsl lib/noise.glsl lib/art.glsl "$src" > "$merged"
 
     # --glsl 100es,120,150 cobre o range que o RHI do Qt pode pedir;
     # --qt6 embute tambem SPIR-V para o backend Vulkan.

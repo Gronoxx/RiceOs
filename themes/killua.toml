@@ -1,0 +1,56 @@
+[meta]
+name        = "killua"
+label       = "Killua"
+mode        = "dark"
+description = "Ciano eletrico sobre noite. Arcos saltam no ritmo do audio."
+family      = "character"
+
+[palette]
+bg           = "#060A12"
+bg_alt       = "#03060B"
+surface      = "#0E1725"
+surface_alt  = "#162236"
+overlay      = "#24354F"
+fg           = "#DCEEFF"
+fg_dim       = "#A3C4E0"
+fg_faint     = "#55708C"
+accent       = "#5EEAFF"
+accent2      = "#A5F3FC"
+accent3      = "#7DD3FC"
+success      = "#6EE7B7"
+warning      = "#FDE68A"
+error        = "#FB7185"
+info         = "#5EEAFF"
+border       = "#17263A"
+border_focus = "#5EEAFF"
+
+[ansi]
+black          = "#0E1725"
+red            = "#FB7185"
+green          = "#6EE7B7"
+yellow         = "#FDE68A"
+blue           = "#7DD3FC"
+magenta        = "#C4B5FD"
+cyan           = "#5EEAFF"
+white          = "#B4CFE8"
+bright_black   = "#24354F"
+bright_red     = "#FDA4AF"
+bright_green   = "#A7F3D0"
+bright_yellow  = "#FEF08A"
+bright_blue    = "#A5D8FF"
+bright_magenta = "#DDD6FE"
+bright_cyan    = "#A5F3FC"
+bright_white   = "#DCEEFF"
+
+[glass]
+opacity = 0.80
+blur    = 34
+
+[shader]
+name        = "godspeed"
+speed       = 0.40
+audio_react = 0.90
+warp        = 0.50
+
+[art]
+file = "art/killua.png"

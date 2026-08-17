@@ -1,0 +1,56 @@
+[meta]
+name        = "higuruma"
+label       = "Higuruma"
+mode        = "dark"
+description = "Sepia de tribunal. Luz de teto, documentos a deriva e uma balanca que assenta."
+family      = "character"
+
+[palette]
+bg           = "#0F0D0A"
+bg_alt       = "#0A0806"
+surface      = "#1A1610"
+surface_alt  = "#262019"
+overlay      = "#3D3324"
+fg           = "#E8DCC4"
+fg_dim       = "#BFAF92"
+fg_faint     = "#7D7059"
+accent       = "#C9A227"
+accent2      = "#8B7355"
+accent3      = "#E8DCC4"
+success      = "#A3B18A"
+warning      = "#D4A017"
+error        = "#B04A3F"
+info         = "#8E9AAF"
+border       = "#2A231A"
+border_focus = "#C9A227"
+
+[ansi]
+black          = "#1A1610"
+red            = "#B04A3F"
+green          = "#A3B18A"
+yellow         = "#C9A227"
+blue           = "#8E9AAF"
+magenta        = "#A08979"
+cyan           = "#93A392"
+white          = "#C4B79C"
+bright_black   = "#3D3324"
+bright_red     = "#CC6A5C"
+bright_green   = "#BCC9A4"
+bright_yellow  = "#E5BE4A"
+bright_blue    = "#A8B4C8"
+bright_magenta = "#BFA593"
+bright_cyan    = "#AFBFAD"
+bright_white   = "#E8DCC4"
+
+[glass]
+opacity = 0.87
+blur    = 26
+
+[shader]
+name        = "verdict"
+speed       = 0.14
+audio_react = 0.35
+warp        = 0.25
+
+[art]
+file = "art/higuruma.png"

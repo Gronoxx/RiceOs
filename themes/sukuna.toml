@@ -1,0 +1,56 @@
+[meta]
+name        = "sukuna"
+label       = "Sukuna"
+mode        = "dark"
+description = "Carmesim sobre carvao. Fissuras rasgam a tela nos graves e cicatrizam."
+family      = "character"
+
+[palette]
+bg           = "#120608"
+bg_alt       = "#0B0405"
+surface      = "#1E0C0F"
+surface_alt  = "#2B1216"
+overlay      = "#451C22"
+fg           = "#F0DCDC"
+fg_dim       = "#C9A5A5"
+fg_faint     = "#7A5555"
+accent       = "#E63946"
+accent2      = "#F77F00"
+accent3      = "#FFB4A2"
+success      = "#90BE6D"
+warning      = "#F9C74F"
+error        = "#FF4D4D"
+info         = "#C77DFF"
+border       = "#351216"
+border_focus = "#E63946"
+
+[ansi]
+black          = "#1E0C0F"
+red            = "#E63946"
+green          = "#90BE6D"
+yellow         = "#F9C74F"
+blue           = "#8E7DBE"
+magenta        = "#C77DFF"
+cyan           = "#D98E8E"
+white          = "#D6BDBD"
+bright_black   = "#451C22"
+bright_red     = "#FF6B6B"
+bright_green   = "#B5D99C"
+bright_yellow  = "#F77F00"
+bright_blue    = "#B0A0D8"
+bright_magenta = "#E0AAFF"
+bright_cyan    = "#FFB4A2"
+bright_white   = "#F0DCDC"
+
+[glass]
+opacity = 0.84
+blur    = 30
+
+[shader]
+name        = "fissure"
+speed       = 0.28
+audio_react = 0.85
+warp        = 0.45
+
+[art]
+file = "art/sukuna.png"

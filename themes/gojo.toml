@@ -1,0 +1,56 @@
+[meta]
+name        = "gojo"
+label       = "Gojo"
+mode        = "dark"
+description = "Azul infinito sobre noite fria. O espaco se dobra ao redor do cursor."
+family      = "character"
+
+[palette]
+bg           = "#0A0E1A"
+bg_alt       = "#060A14"
+surface      = "#131B2E"
+surface_alt  = "#1C2740"
+overlay      = "#2A3A5C"
+fg           = "#DCE6FF"
+fg_dim       = "#A8BAE0"
+fg_faint     = "#5D6E94"
+accent       = "#4C7DFF"
+accent2      = "#A78BFA"
+accent3      = "#E0E7FF"
+success      = "#6EE7B7"
+warning      = "#FCD34D"
+error        = "#F87171"
+info         = "#67E8F9"
+border       = "#1E2B47"
+border_focus = "#4C7DFF"
+
+[ansi]
+black          = "#131B2E"
+red            = "#F87171"
+green          = "#6EE7B7"
+yellow         = "#FCD34D"
+blue           = "#4C7DFF"
+magenta        = "#A78BFA"
+cyan           = "#67E8F9"
+white          = "#B8C6E8"
+bright_black   = "#2A3A5C"
+bright_red     = "#FCA5A5"
+bright_green   = "#A7F3D0"
+bright_yellow  = "#FDE68A"
+bright_blue    = "#7DA0FF"
+bright_magenta = "#C4B5FD"
+bright_cyan    = "#A5F3FC"
+bright_white   = "#E0E7FF"
+
+[glass]
+opacity = 0.82
+blur    = 32
+
+[shader]
+name        = "domain_fold"
+speed       = 0.22
+audio_react = 0.55
+warp        = 0.75
+
+[art]
+file = "art/gojo.png"
