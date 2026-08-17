@@ -1,0 +1,38 @@
+/* GERADO POR `rice` — nao edite a mao. Fonte: ~/.rice/themes/nocturne.toml
+ *
+ * Importado por userChrome.css. O `rice-setup-zen` copia os dois para o
+ * perfil do Zen; a partir dai o navegador troca de cor junto com o resto.
+ */
+
+:root {
+  --rice-bg:           #1A1B26;
+  --rice-bg-alt:       #16161E;
+  --rice-surface:      #24283B;
+  --rice-surface-alt:  #2F3549;
+  --rice-overlay:      #414868;
+  --rice-fg:           #C0CAF5;
+  --rice-fg-dim:       #9AA5CE;
+  --rice-fg-faint:     #565F89;
+  --rice-accent:       #7AA2F7;
+  --rice-accent2:      #BB9AF7;
+  --rice-accent3:      #9ECE6A;
+  --rice-border:       #3B4261;
+  --rice-error:        #F7768E;
+  --rice-warning:      #E0AF68;
+  --rice-success:      #9ECE6A;
+
+  /* Variaveis que o proprio Zen/Firefox consulta. */
+  --zen-primary-color:     #7AA2F7;
+  --zen-colors-primary:    #24283B;
+  --zen-colors-secondary:  #2F3549;
+  --zen-colors-tertiary:   #1A1B26;
+  --zen-colors-border:     #3B4261;
+
+  --toolbar-bgcolor:       #1A1B26 !important;
+  --toolbar-color:         #C0CAF5 !important;
+  --lwt-accent-color:      #1A1B26 !important;
+  --lwt-text-color:        #C0CAF5 !important;
+  --arrowpanel-background: #24283B !important;
+  --arrowpanel-color:      #C0CAF5 !important;
+  --arrowpanel-border-color: #3B4261 !important;
+}

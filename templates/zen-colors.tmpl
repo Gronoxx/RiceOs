@@ -1,0 +1,39 @@
+#!out: ~/.rice/zen/colors.css
+/* GERADO POR `rice` — nao edite a mao. Fonte: ~/.rice/themes/{{meta.name}}.toml
+ *
+ * Importado por userChrome.css. O `rice-setup-zen` copia os dois para o
+ * perfil do Zen; a partir dai o navegador troca de cor junto com o resto.
+ */
+
+:root {
+  --rice-bg:           {{palette.bg}};
+  --rice-bg-alt:       {{palette.bg_alt}};
+  --rice-surface:      {{palette.surface}};
+  --rice-surface-alt:  {{palette.surface_alt}};
+  --rice-overlay:      {{palette.overlay}};
+  --rice-fg:           {{palette.fg}};
+  --rice-fg-dim:       {{palette.fg_dim}};
+  --rice-fg-faint:     {{palette.fg_faint}};
+  --rice-accent:       {{palette.accent}};
+  --rice-accent2:      {{palette.accent2}};
+  --rice-accent3:      {{palette.accent3}};
+  --rice-border:       {{palette.border}};
+  --rice-error:        {{palette.error}};
+  --rice-warning:      {{palette.warning}};
+  --rice-success:      {{palette.success}};
+
+  /* Variaveis que o proprio Zen/Firefox consulta. */
+  --zen-primary-color:     {{palette.accent}};
+  --zen-colors-primary:    {{palette.surface}};
+  --zen-colors-secondary:  {{palette.surface_alt}};
+  --zen-colors-tertiary:   {{palette.bg}};
+  --zen-colors-border:     {{palette.border}};
+
+  --toolbar-bgcolor:       {{palette.bg}} !important;
+  --toolbar-color:         {{palette.fg}} !important;
+  --lwt-accent-color:      {{palette.bg}} !important;
+  --lwt-text-color:        {{palette.fg}} !important;
+  --arrowpanel-background: {{palette.surface}} !important;
+  --arrowpanel-color:      {{palette.fg}} !important;
+  --arrowpanel-border-color: {{palette.border}} !important;
+}

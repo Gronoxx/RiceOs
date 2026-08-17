@@ -23,4 +23,6 @@ ShellRoot {
     }
 
     Notifications {}
+
+    JarvisOverlay {}
 }

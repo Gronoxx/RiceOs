@@ -5,6 +5,7 @@
 
 # ---------------------------------------------------------------- PATH
 fish_add_path -g ~/.rice/bin
+fish_add_path -g ~/.rice/jarvis/bin
 fish_add_path -g ~/.local/bin
 
 # ---------------------------------------------------------------- ambiente

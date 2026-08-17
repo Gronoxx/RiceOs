@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Push-to-talk do Jarvis. Chamado pelos atalhos do Hyprland:
+#   bind  = SUPER, V, exec, jarvis-voice start   (pressiona)
+#   bindr = SUPER, V, exec, jarvis-voice stop    (solta)
+set -euo pipefail
+VENV_PY="$HOME/.rice/jarvis/.venv/bin/python"
+[ -x "$VENV_PY" ] || { echo "jarvis-voice: venv ausente" >&2; exit 1; }
+cd "$HOME/.rice/jarvis"
+exec "$VENV_PY" -m jarvis.voice "$@"

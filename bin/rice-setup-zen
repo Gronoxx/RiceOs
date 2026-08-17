@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Liga o Zen Browser ao motor de temas.
+#
+# Rode UMA vez, depois de abrir o Zen pela primeira vez (o perfil precisa
+# existir antes). A partir dai `rice set` troca a cor do navegador junto com
+# o resto do ambiente.
+
+set -euo pipefail
+
+RICE="$HOME/.rice"
+ZEN_ROOT="$HOME/.zen"
+
+if [ ! -d "$ZEN_ROOT" ]; then
+    echo "Abra o Zen Browser uma vez antes de rodar isto." >&2
+    echo "O perfil ($ZEN_ROOT) so' e' criado no primeiro uso." >&2
+    exit 1
+fi
+
+# Descobre o perfil padrao pelo profiles.ini; se nao houver, usa o unico
+# diretorio de perfil existente.
+profile=""
+ini="$ZEN_ROOT/profiles.ini"
+if [ -f "$ini" ]; then
+    rel=$(awk -F= '/^\[Install/{i=1} i && /^Default=/{print $2; exit}' "$ini")
+    [ -n "$rel" ] && profile="$ZEN_ROOT/$rel"
+fi
+if [ -z "$profile" ] || [ ! -d "$profile" ]; then
+    profile=$(find "$ZEN_ROOT" -maxdepth 1 -type d -name "*.*" | head -1)
+fi
+
+if [ -z "$profile" ] || [ ! -d "$profile" ]; then
+    echo "nao encontrei o perfil do Zen em $ZEN_ROOT" >&2
+    exit 1
+fi
+
+echo "perfil: ${profile/$HOME/\~}"
+
+mkdir -p "$profile/chrome"
+
+# Symlinks, nao copias: assim `rice set` regenera colors.css e o navegador
+# pega a mudanca sem precisar rodar este script de novo.
+ln -sfn "$RICE/zen/userChrome.css" "$profile/chrome/userChrome.css"
+ln -sfn "$RICE/zen/colors.css"     "$profile/chrome/colors.css"
+echo "  chrome/userChrome.css -> ~/.rice/zen/userChrome.css"
+echo "  chrome/colors.css     -> ~/.rice/zen/colors.css"
+
+# O Firefox (e portanto o Zen) ignora userChrome.css sem esta chave.
+prefs="$profile/user.js"
+touch "$prefs"
+if ! grep -q "toolkit.legacyUserProfileCustomizations.stylesheets" "$prefs"; then
+    cat >> "$prefs" <<'EOF'
+
+// Habilita userChrome.css — sem isto o Zen ignora o arquivo por completo.
+user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+EOF
+    echo "  user.js: customizacao de interface habilitada"
+else
+    echo "  user.js: ja habilitado"
+fi
+
+# Garante que colors.css exista agora mesmo.
+"$RICE/bin/rice" set "$("$RICE/bin/rice" current)" >/dev/null 2>&1 || true
+
+echo
+echo "pronto. FECHE e reabra o Zen para ver o tema."

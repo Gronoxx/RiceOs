@@ -158,6 +158,19 @@ hl.bind(mod .. " + SHIFT + Q",  hl.dsp.exit())
 -- ambiente autoral
 hl.bind(mod .. " + T",          hl.dsp.exec_cmd(home .. "/.rice/bin/rice next"))
 hl.bind(mod .. " + SHIFT + T",  hl.dsp.exec_cmd(home .. "/.rice/bin/rice prev"))
+
+-- Jarvis
+-- Super+A abre o overlay de texto (o Quickshell expoe um IpcHandler).
+hl.bind(mod .. " + A", hl.dsp.exec_cmd("qs ipc call jarvis toggle"),
+        { description = "Jarvis — perguntar por texto" })
+
+-- Super+V e' PUSH-TO-TALK: grava enquanto voce SEGURA e transcreve ao SOLTAR.
+-- O microfone nunca fica ligado sozinho — nao ha escuta continua nem palavra
+-- de ativacao. Sao dois binds na mesma tecla: um no press, outro no release.
+hl.bind(mod .. " + V", hl.dsp.exec_cmd(home .. "/.rice/jarvis/bin/jarvis-voice start"),
+        { description = "Jarvis — falar (segure)" })
+hl.bind(mod .. " + V", hl.dsp.exec_cmd(home .. "/.rice/jarvis/bin/jarvis-voice stop"),
+        { release = true, description = "Jarvis — enviar o que foi falado" })
 hl.bind(mod .. " + C",          hl.dsp.exec_cmd(
     "cliphist list | " .. launcher .. " --dmenu | cliphist decode | wl-copy"))
 

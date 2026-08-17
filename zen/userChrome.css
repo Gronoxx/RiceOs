@@ -1,0 +1,80 @@
+/* Zen Browser — cromo enxuto, integrado ao tema.
+ *
+ * As CORES nao estao aqui: vem de colors.css, gerado por `rice`. Este arquivo
+ * so' trata de forma e espacamento, entao nunca precisa ser regenerado.
+ *
+ * Instalado por ~/.rice/bin/rice-setup-zen depois que voce abrir o Zen a
+ * primeira vez (o perfil precisa existir).
+ */
+
+@import url("colors.css");
+
+/* Cantos arredondados casados com o rounding do Hyprland (12px). */
+#navigator-toolbox,
+#zen-main-app-wrapper {
+  border-radius: 12px;
+}
+
+/* Barra de titulo some: o compositor ja gerencia a janela. */
+#titlebar,
+.titlebar-buttonbox-container {
+  display: none !important;
+}
+
+/* Barra de enderecos: superficie do tema, borda so' no foco. */
+#urlbar-background {
+  background-color: var(--rice-surface) !important;
+  border: 1px solid var(--rice-border) !important;
+  border-radius: 10px !important;
+}
+
+#urlbar[focused="true"] > #urlbar-background {
+  border-color: var(--rice-accent) !important;
+  box-shadow: 0 0 0 1px var(--rice-accent) !important;
+}
+
+/* Abas verticais: a ativa ganha uma barra de acento a esquerda, nao um
+   retangulo colorido — mesma logica dos workspaces na barra. */
+.tabbrowser-tab[selected] .tab-background {
+  background-color: var(--rice-surface-alt) !important;
+  box-shadow: inset 3px 0 0 var(--rice-accent) !important;
+  border-radius: 8px !important;
+}
+
+.tabbrowser-tab .tab-background {
+  border-radius: 8px !important;
+}
+
+.tabbrowser-tab:hover:not([selected]) .tab-background {
+  background-color: var(--rice-overlay) !important;
+}
+
+/* Painel lateral e barra de ferramentas seguem o fundo do tema. */
+#sidebar-box,
+#zen-sidebar-web-panel-wrapper,
+#navigator-toolbox {
+  background-color: var(--rice-bg) !important;
+}
+
+/* Menus e popups com a mesma materialidade do resto do ambiente. */
+menupopup,
+panel {
+  --panel-background: var(--rice-surface) !important;
+  --panel-border-color: var(--rice-border) !important;
+  --panel-border-radius: 10px !important;
+}
+
+/* Split view: separador discreto, so' visivel no hover. */
+.zen-split-view-splitter {
+  background-color: var(--rice-border) !important;
+}
+
+.zen-split-view-splitter:hover {
+  background-color: var(--rice-accent) !important;
+}
+
+/* Scrollbar fina, sem setas. */
+* {
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--rice-overlay) transparent !important;
+}
