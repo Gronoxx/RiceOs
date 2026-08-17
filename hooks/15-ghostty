@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Recarrega a config do Ghostty apos `rice set`.
+#
+# Por que isto e' necessario: as sequencias OSC que o rice envia trocam a
+# paleta ANSI e o texto na hora, mas o Ghostty NAO aplica por esse caminho o
+# fundo, a opacidade nem o blur — esses vem do arquivo de config. Sem este
+# hook, trocar de tema mudava so' a cor das letras.
+#
+# ATENCAO: o Ghostty recarrega com SIGUSR2 e SO' com SIGUSR2. Qualquer outro
+# sinal o derruba, fechando os terminais abertos do usuario. Por isso usamos
+# `pkill -x` (nome exato do processo) e nunca `-f`, que casaria com a propria
+# linha de comando deste script.
+
+pkill -USR2 -x ghostty 2>/dev/null || true
+exit 0

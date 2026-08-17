@@ -25,8 +25,10 @@ window-decoration       = none
 window-theme            = ghostty
 window-inherit-working-directory = true
 
-# Sem barra de abas: o compositor ja gerencia janelas. Splits ficam.
-gtk-tabs-location     = hidden
+# Abas no topo. A barra so' aparece quando ha mais de uma aba, entao com uma
+# janela unica o terminal continua limpo.
+gtk-tabs-location     = top
+gtk-tabs-autohide     = true
 gtk-titlebar          = false
 gtk-single-instance   = true
 
@@ -48,6 +50,13 @@ shell-integration          = fish
 shell-integration-features = cursor,sudo,title
 
 # ---------------------------------------------------------------- teclas
+# tela cheia e abas
+keybind = f11=toggle_fullscreen
+keybind = ctrl+shift+f=toggle_fullscreen
+keybind = ctrl+shift+m=toggle_maximize
+keybind = ctrl+shift+o=toggle_tab_overview
+# (new_tab, next_tab e alt+1..9 ja vem por padrao)
+
 keybind = ctrl+shift+enter=new_split:right
 keybind = ctrl+shift+backslash=new_split:down
 keybind = ctrl+shift+w=close_surface
