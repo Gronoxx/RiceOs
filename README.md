@@ -99,7 +99,7 @@ Claude Code nao mudam de comportamento. O `fish` e' lancado pelo Ghostty via
 
 - [x] Fase 0 — limpeza de disco, Bluetooth, repo
 - [x] Fase 1 — terminal (Ghostty, fish, starship, ferramentas)
-- [ ] Fase 2 — Hyprland
+- [x] Fase 2 — Hyprland (config Lua, valida com 0 erros)
 - [ ] Fase 3 — Quickshell (barra, launcher, notificacoes)
 - [ ] Fase 4 — motor de temas completo (GTK, Qt, Zen, gatilhos automaticos)
 - [ ] Fase 5 — shader wallpaper reativo
