@@ -95,6 +95,9 @@ def apply_filter(value, spec: str):
     # a partir daqui, tratamos como cor
     if name == "rgb":
         return "{}, {}, {}".format(*hex_to_rgb(text))
+    if name == "rgbcsv":
+        # sem espacos — formato dos esquemas de cores do KDE (.colors)
+        return "{},{},{}".format(*hex_to_rgb(text))
     if name == "rgbraw":
         return "{} {} {}".format(*hex_to_rgb(text))
     if name == "rgbfloat":

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Aplica o esquema de cores no Plasma, para o tema valer no sistema inteiro
+# (painel, menu de aplicativos, Dolphin, dialogos, decoracao de janela) e nao
+# so' no terminal.
+#
+# Sai em silencio fora do Plasma — o hook tambem roda quando voce troca o tema
+# de dentro do Hyprland.
+
+command -v plasma-apply-colorscheme >/dev/null 2>&1 || exit 0
+pgrep -x plasmashell >/dev/null 2>&1 || exit 0
+
+SCHEME="$HOME/.local/share/color-schemes/Rice.colors"
+[ -r "$SCHEME" ] || exit 0
+
+current=$(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2>/dev/null)
+
+if [ "$current" = "Rice" ]; then
+    # O Plasma so' recarrega quando o NOME do esquema muda; como o nosso e'
+    # sempre "Rice" e apenas o conteudo do arquivo muda, damos um pulo por
+    # outro esquema para forcar a releitura.
+    plasma-apply-colorscheme BreezeDark >/dev/null 2>&1
+fi
+
+plasma-apply-colorscheme Rice >/dev/null 2>&1
+exit 0

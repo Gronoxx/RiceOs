@@ -28,7 +28,6 @@ window-inherit-working-directory = true
 # Abas no topo. A barra so' aparece quando ha mais de uma aba, entao com uma
 # janela unica o terminal continua limpo.
 gtk-tabs-location     = top
-gtk-tabs-autohide     = true
 gtk-titlebar          = false
 gtk-single-instance   = true
 
