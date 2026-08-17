@@ -103,9 +103,12 @@ hl.config({
     },
 
     input = {
-        -- Teclado Apple Aluminium ANSI. us+intl da' acentos por dead key
-        -- (' + a = a'), igual ao que voce ja usa no Plasma (~/.config/kxkbrc).
-        -- NAO troque para "br": o teclado e' ANSI, nao ABNT2.
+        -- GMK67 (layout ANSI). Ele se apresenta como teclado Apple
+        -- (VID 05ac:024f, fabricante hfd.cn) porque esta no modo Mac —
+        -- por isso o kernel carrega hid_apple nele.
+        -- us+intl da' acentos por dead key (' + a = a'), igual ao que voce
+        -- ja usa no Plasma (~/.config/kxkbrc).
+        -- NAO troque para "br": o layout fisico e' ANSI, nao ABNT2.
         kb_layout  = "us",
         kb_variant = "intl",
         kb_model   = "pc105",
@@ -154,6 +157,12 @@ hl.bind(mod .. " + P",          hl.dsp.window.pseudo())
 hl.bind(mod .. " + S",          hl.dsp.layout("togglesplit"))
 hl.bind(mod .. " + L",          hl.dsp.exec_cmd("hyprlock"))
 hl.bind(mod .. " + SHIFT + Q",  hl.dsp.exit())
+
+-- Volta para a sessao do Plasma (que roda em outro terminal virtual) sem
+-- encerrar o Hyprland. Existe porque a tecla Fn deste teclado esta quebrada
+-- e Ctrl+Alt+F1 depende dela.
+hl.bind(mod .. " + Escape", hl.dsp.exec_cmd(home .. "/.rice/bin/rice-switch-session"),
+        { description = "voltar para a sessao do Plasma" })
 
 -- ambiente autoral
 hl.bind(mod .. " + T",          hl.dsp.exec_cmd(home .. "/.rice/bin/rice next"))

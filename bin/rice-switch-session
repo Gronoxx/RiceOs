@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Alterna entre as sessoes graficas abertas (Plasma <-> Hyprland).
+#
+# Existe porque a tecla Fn deste teclado esta quebrada, e o caminho normal
+# (Ctrl+Alt+F1/F3) depende dela. O loginctl nao precisa de privilegio quando
+# as duas sessoes sao do mesmo usuario, entao isto roda sem senha.
+#
+# Uso:
+#   rice-switch-session          alterna para a OUTRA sessao grafica
+#   rice-switch-session --list   mostra as sessoes abertas
+
+set -euo pipefail
+
+list_sessions() {
+    # Apenas sessoes com assento (graficas ou de TTY), do usuario atual.
+    loginctl list-sessions --no-legend 2>/dev/null \
+        | awk -v me="$(id -un)" '$3 == me && $4 != "" && $4 != "-" {print $1"\t"$5}'
+}
+
+if [ "${1:-}" = "--list" ]; then
+    echo "sessoes abertas:"
+    loginctl list-sessions --no-legend 2>/dev/null | sed 's/^/  /'
+    echo
+    echo "esta sessao: ${XDG_SESSION_ID:-desconhecida}"
+    exit 0
+fi
+
+current="${XDG_SESSION_ID:-}"
+target=""
+
+while IFS=$'\t' read -r id tty; do
+    [ -n "$id" ] || continue
+    [ "$id" = "$current" ] && continue
+    target="$id"
+    break
+done < <(list_sessions)
+
+if [ -z "$target" ]; then
+    echo "nao ha outra sessao grafica aberta." >&2
+    echo "para abrir o Hyprland em paralelo:" >&2
+    echo "  1. do Plasma, rode:  sudo chvt 3" >&2
+    echo "  2. faca login no terminal que aparecer" >&2
+    echo "  3. rode:  rice-hypr-tty" >&2
+    exit 1
+fi
+
+echo "trocando para a sessao $target…"
+loginctl activate "$target"
