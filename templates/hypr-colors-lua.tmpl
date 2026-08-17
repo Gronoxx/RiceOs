@@ -1,0 +1,39 @@
+#!out: ~/.config/hypr/colors.lua
+-- GERADO POR `rice` — nao edite a mao.
+-- Fonte: ~/.rice/themes/{{meta.name}}.toml
+--
+-- Consumido por ~/.rice/hypr/hyprland.lua via dofile(). O hyprlock ainda usa
+-- o formato .conf, entao colors.conf continua sendo gerado em paralelo.
+
+return {
+    name  = "{{meta.name}}",
+    label = "{{meta.label}}",
+
+    bg          = "{{palette.bg|hypr}}",
+    bg_alt      = "{{palette.bg_alt|hypr}}",
+    surface     = "{{palette.surface|hypr}}",
+    surface_alt = "{{palette.surface_alt|hypr}}",
+    overlay     = "{{palette.overlay|hypr}}",
+
+    fg       = "{{palette.fg|hypr}}",
+    fg_dim   = "{{palette.fg_dim|hypr}}",
+    fg_faint = "{{palette.fg_faint|hypr}}",
+
+    accent  = "{{palette.accent|hypr}}",
+    accent2 = "{{palette.accent2|hypr}}",
+    accent3 = "{{palette.accent3|hypr}}",
+
+    success = "{{palette.success|hypr}}",
+    warning = "{{palette.warning|hypr}}",
+    error   = "{{palette.error|hypr}}",
+
+    border       = "{{palette.border|hypr}}",
+    border_focus = "{{palette.border_focus|hypr}}",
+
+    -- Sombra tingida com o fundo do tema, nao preto puro: evita o halo
+    -- acinzentado que denuncia sombra generica.
+    shadow = "{{palette.bg_alt|hypr:0.55}}",
+    glow   = "{{palette.accent|hypr:0.30}}",
+
+    blur_size = {{glass.blur|int}},
+}
