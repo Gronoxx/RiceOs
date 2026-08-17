@@ -141,11 +141,24 @@ section "ia local"
 if systemctl is-active ollama >/dev/null 2>&1; then
     models=$(ollama list 2>/dev/null | tail -n +2 | wc -l)
     pass "ollama" "ativo · $models modelo(s)"
-    # O modelo do Jarvis precisa caber inteiro na VRAM para valer a pena.
-    free_mb=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | head -1)
-    if [[ "$free_mb" =~ ^[0-9]+$ ]] && [ "$free_mb" -lt 5000 ]; then
-        attn "vram livre" "${free_mb}MiB — o modelo 7B pode nao caber inteiro"
+
+    # VRAM baixa nao e' problema quando o modelo ESTA carregado — e' o
+    # objetivo. So' avisa se estiver apertada com a GPU ociosa, que e' o caso
+    # em que o modelo nao caberia ao ser chamado.
+    loaded=$(ollama ps 2>/dev/null | tail -n +2 | grep -c . || echo 0)
+    if [ "$loaded" -gt 0 ]; then
+        where=$(ollama ps 2>/dev/null | tail -n +2 | awk '{print $(NF-2)}' | head -1)
+        pass "modelo carregado" "$(ollama ps 2>/dev/null | tail -n +2 | awk '{print $1}' | head -1) · ${where:-GPU}"
+    else
+        free_mb=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | head -1)
+        if [[ "$free_mb" =~ ^[0-9]+$ ]] && [ "$free_mb" -lt 5000 ]; then
+            attn "vram livre" "${free_mb}MiB com a GPU ociosa — o 7B pode nao caber"
+        fi
     fi
+
+    systemctl --user is-active jarvis >/dev/null 2>&1 \
+        && pass "jarvis" "servico no ar" \
+        || attn "jarvis" "servico parado (systemctl --user start jarvis)"
 else
     attn "ollama" "parado"
 fi
