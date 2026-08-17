@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Lanca o Hyprland a partir de um terminal virtual (TTY), SEM encerrar a
+# sessao do Plasma.
+#
+# As duas sessoes ficam vivas ao mesmo tempo; voce alterna com Ctrl+Alt+F<n>.
+# Nada do que estiver rodando no Plasma e' interrompido.
+#
+# Uso: em um TTY livre (Ctrl+Alt+F3), faca login e rode:
+#     rice-hypr-tty
+
+set -euo pipefail
+
+if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ]; then
+    echo "Voce esta DENTRO de uma sessao grafica." >&2
+    echo "Este script e' para ser rodado de um TTY texto:" >&2
+    echo "  1. aperte Ctrl+Alt+F3" >&2
+    echo "  2. faca login" >&2
+    echo "  3. rode:  rice-hypr-tty" >&2
+    exit 1
+fi
+
+tty_now=$(tty 2>/dev/null || echo "?")
+echo "iniciando o Hyprland em $tty_now"
+echo
+
+# O Plasma continua no tty1. Avisamos o caminho de volta ANTES de trocar de
+# compositor, porque depois disso a tela ja e' outra.
+echo "  Ctrl+Alt+F1   volta para o Plasma (que segue rodando)"
+echo "  Ctrl+Alt+F$(echo "$tty_now" | tr -dc '0-9')   volta para ca'"
+echo "  Super+Shift+Q encerra o Hyprland e devolve este TTY"
+echo
+echo "iniciando em 3s…"
+sleep 3
+
+# Variaveis que o Hyprland espera ao subir fora de um display manager.
+export XDG_CURRENT_DESKTOP=Hyprland
+export XDG_SESSION_TYPE=wayland
+export XDG_SESSION_DESKTOP=Hyprland
+
+# O portal precisa saber quem esta no comando; sem isto, seletor de arquivos
+# e compartilhamento de tela caem no portal do KDE, que espera o Plasma.
+export XDG_CURRENT_DESKTOP=Hyprland
+
+# Log proprio, para diagnosticar sem depender do journal da outra sessao.
+LOG="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hyprland-tty.log"
+
+exec Hyprland &> "$LOG"
