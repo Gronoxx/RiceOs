@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Abre uma SEGUNDA sessao grafica sem encerrar a atual.
+#
+# Pede ao SDDM que mostre a tela de login num terminal virtual novo. La' voce
+# escolhe a sessao (Plasma ou Hyprland) no seletor e entra normalmente — com
+# teclado grafico, sem precisar decorar comando nenhum.
+#
+# A sessao atual continua VIVA. Nada e' fechado, nada e' interrompido.
+#
+# Para voltar depois:  rice-switch-session   (ou Super+Esc dentro do Hyprland)
+
+set -euo pipefail
+
+cat <<'INFO'
+Vai aparecer a TELA DE LOGIN. Isso e' esperado — sua sessao atual continua
+rodando por tras, com tudo aberto.
+
+Na tela de login:
+  1. escolha a sessao no seletor (canto da tela): Hyprland
+  2. usuario: gustavo
+  3. digite sua senha (a mesma do sudo)
+
+Para voltar a esta sessao depois, de dentro do Hyprland:
+  Super+Esc        (ou o comando  rice-switch-session)
+
+INFO
+
+read -rp "seguir? [s/N] " answer
+case "${answer,,}" in
+    s|sim|y|yes) ;;
+    *) echo "cancelado."; exit 0 ;;
+esac
+
+dbus-send --system --print-reply=literal \
+    --dest=org.freedesktop.DisplayManager \
+    /org/freedesktop/DisplayManager/Seat0 \
+    org.freedesktop.DisplayManager.Seat.SwitchToGreeter >/dev/null
+
+echo "tela de login aberta em outro terminal virtual."
