@@ -164,6 +164,13 @@ hl.bind(mod .. " + SHIFT + Q",  hl.dsp.exit())
 hl.bind(mod .. " + Escape", hl.dsp.exec_cmd(home .. "/.rice/bin/rice-switch-session"),
         { description = "voltar para a sessao do Plasma" })
 
+-- Ajuda. Um compositor sem barra de menu nao tem como se explicar sozinho,
+-- entao a tela de atalhos aparece na primeira execucao e fica a um toque.
+hl.bind(mod .. " + slash", hl.dsp.exec_cmd("qs ipc call help toggle"),
+        { description = "mostrar os atalhos" })
+hl.bind(mod .. " + H",     hl.dsp.exec_cmd("qs ipc call help toggle"),
+        { description = "mostrar os atalhos" })
+
 -- ambiente autoral
 hl.bind(mod .. " + T",          hl.dsp.exec_cmd(home .. "/.rice/bin/rice next"))
 hl.bind(mod .. " + SHIFT + T",  hl.dsp.exec_cmd(home .. "/.rice/bin/rice prev"))
@@ -184,7 +191,8 @@ hl.bind(mod .. " + C",          hl.dsp.exec_cmd(
     "cliphist list | " .. launcher .. " --dmenu | cliphist decode | wl-copy"))
 
 -- foco (vim + setas)
-for key, dir in pairs({ H = "left", J = "down", K = "up", L = "right" }) do
+-- H ficou para a ajuda; o foco a esquerda usa a seta ou Super+Y.
+for key, dir in pairs({ Y = "left", J = "down", K = "up", L = "right" }) do
     hl.bind(mod .. " + " .. key, hl.dsp.focus({ direction = dir }))
 end
 for _, dir in ipairs({ "left", "right", "up", "down" }) do
@@ -297,6 +305,9 @@ hl.on("hyprland.start", function()
     -- shader entra no mesmo processo. Nada de mako: o Quickshell ja serve o
     -- org.freedesktop.Notifications.
     hl.exec_cmd("quickshell -p " .. home .. "/.rice/shell/shell.qml")
+    -- Um terminal ja aberto: assim a sessao nunca comeca numa tela que
+    -- parece nao responder a nada.
+    hl.exec_cmd("ghostty")
 end)
 
 -- ═══════════════════════════════════════════════════════ NVIDIA — escape
