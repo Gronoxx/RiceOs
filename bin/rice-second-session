@@ -25,11 +25,16 @@ Para voltar a esta sessao depois, de dentro do Hyprland:
 
 INFO
 
-read -rp "seguir? [s/N] " answer
-case "${answer,,}" in
-    s|sim|y|yes) ;;
-    *) echo "cancelado."; exit 0 ;;
-esac
+# So' pergunta quando ha um terminal de verdade do outro lado. Chamado de
+# um script, de um atalho ou com --yes, segue direto — senao o `read` fica
+# esperando uma resposta que nunca vem.
+if [ "${1:-}" != "--yes" ] && [ -t 0 ]; then
+    read -rp "seguir? [s/N] " answer
+    case "${answer,,}" in
+        s|sim|y|yes) ;;
+        *) echo "cancelado."; exit 0 ;;
+    esac
+fi
 
 dbus-send --system --print-reply=literal \
     --dest=org.freedesktop.DisplayManager \
