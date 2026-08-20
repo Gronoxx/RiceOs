@@ -43,7 +43,8 @@ Scope {
         {
             title: "essencial",
             keys: [
-                ["Super + Espaço",    "MENU DE APLICATIVOS (clicável)"],
+                ["encoste o mouse embaixo", "DOCK — apps e janelas abertas"],
+                ["Super + Espaço",    "menu de aplicativos"],
                 ["Super + Enter",     "abrir o terminal"],
                 ["Alt + Tab",         "trocar de janela"],
                 ["Super + Q",         "fechar a janela atual"],

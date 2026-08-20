@@ -383,6 +383,17 @@ hl.on("hyprland.start", function()
     -- Reduz a luz azul depois das 20h.
     hl.exec_cmd("hyprsunset -t 4000")
 
+    -- DOCK (nwg-dock-hyprland, do repo oficial).
+    --
+    -- Peca da comunidade, nao escrita aqui: mostra aplicativos fixados e as
+    -- janelas abertas, com botao de menu. E' o elemento que mais aproxima o
+    -- ambiente de um desktop tradicional — um alvo grande, visivel e clicavel.
+    --
+    -- -d  aparece ao encostar o mouse na base da tela, some depois
+    -- -c  o botao de menu abre NOSSO menu de aplicativos, ja tematizado
+    hl.exec_cmd("nwg-dock-hyprland -d -i 40 -p bottom -mb 8 -hd 100 "
+                .. "-c 'qs ipc call apps toggle'")
+
     hl.exec_cmd("ghostty")
 end)
 
