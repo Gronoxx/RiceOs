@@ -366,7 +366,11 @@ hl.on("hyprland.start", function()
     -- A barra e as notificacoes sao uma peca so'; na Fase 5 o wallpaper com
     -- shader entra no mesmo processo. Nada de mako: o Quickshell ja serve o
     -- org.freedesktop.Notifications.
-    hl.exec_cmd("quickshell -p " .. home .. "/.rice/shell/shell.qml")
+    -- Sem -p: assim o shell roda como a config "default", que e' onde o
+    -- `qs ipc call` dos atalhos procura. Com -p, o processo subia mas TODOS
+    -- os atalhos falhavam com "could not find default config" — foi o que
+    -- deixou a sessao sem nada respondendo.
+    hl.exec_cmd("quickshell")
     -- Um terminal ja aberto: assim a sessao nunca comeca numa tela que
     -- parece nao responder a nada.
     -- Monta pendrive e cartao sozinho, com notificacao.
