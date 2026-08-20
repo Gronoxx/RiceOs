@@ -93,7 +93,7 @@ Item {
         property color warnColor: Theme.warning
         property real warnAt: 0.85
 
-        spacing: 4
+        spacing: 6
 
         Text {
             text: metric.glyph
@@ -106,9 +106,9 @@ Item {
             text: Math.round(metric.value * 100) + metric.suffix
             color: metric.value >= metric.warnAt ? metric.warnColor : Theme.fgDim
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSize - 2
+            font.pixelSize: Theme.fontSize - 1
             horizontalAlignment: Text.AlignRight
-            Layout.preferredWidth: 30
+            Layout.preferredWidth: 36
             Behavior on color { ColorAnimation { duration: 300 } }
         }
     }
@@ -116,7 +116,7 @@ Item {
     RowLayout {
         id: metrics
         anchors.centerIn: parent
-        spacing: 9
+        spacing: 14
 
         Metric { glyph: "󰻠"; value: root.cpuUsage }
         Metric { glyph: "󰍛"; value: root.memUsage; warnAt: 0.90 }

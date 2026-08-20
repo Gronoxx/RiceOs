@@ -40,7 +40,7 @@ Rectangle {
             Layout.fillWidth: true
             text: root.text
             color: Theme.fg
-            font.family: Theme.fontFamily
+            font.family: Theme.fontUI
             font.pixelSize: Theme.fontSize - 1
             elide: Text.ElideRight
         }

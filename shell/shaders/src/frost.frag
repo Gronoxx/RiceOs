@@ -37,6 +37,9 @@ void main() {
     col += vec3(1.0) * audio * audioReact * 0.02;
 
     col *= vignette(uv, 0.42);
+    // Cenario, nao protagonista: puxa o campo de volta ao fundo.
+    col = calm(col, c0.rgb, 0.7);
+
     col = dither(col, gl_FragCoord.xy);
 
     fragColor = vec4(col, 1.0) * qt_Opacity;

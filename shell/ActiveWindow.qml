@@ -26,7 +26,7 @@ Item {
 
         text: root.title
         color: Theme.fgDim
-        font.family: Theme.fontFamily
+        font.family: Theme.fontUI
         font.pixelSize: Theme.fontSize
         font.weight: Font.Medium
         elide: Text.ElideRight

@@ -42,6 +42,9 @@ void main() {
     col += c3.rgb * sparks * 0.2;
 
     col *= vignette(uv, 0.45);
+    // Cenario, nao protagonista: puxa o campo de volta ao fundo.
+    col = calm(col, c0.rgb, 0.5);
+
     col = dither(col, gl_FragCoord.xy);
 
     fragColor = vec4(col, 1.0) * qt_Opacity;

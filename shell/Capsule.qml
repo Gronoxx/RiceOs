@@ -16,15 +16,37 @@ Rectangle {
 
     default property alias content: inner.data
     property int spacing: 10
-    property int hpad: 11
+    property int hpad: 14
     property bool interactive: false
 
     implicitWidth: inner.implicitWidth + root.hpad * 2
     implicitHeight: Theme.barHeight - 12
 
     radius: height / 2
-    color: Theme.alpha(Theme.overlay, hover.hovered && interactive ? 0.55 : 0.30)
+
+    // Fundo com corpo suficiente para a peça existir sobre o wallpaper animado.
+    // A 0.30 anterior a cápsula sumia contra fundos claros do shader e a barra
+    // voltava a ler como ícones soltos — que é justamente o que ela evita.
+    color: Theme.alpha(Theme.overlay, hover.hovered && interactive ? 0.60 : 0.42)
     Behavior on color { ColorAnimation { duration: 150 } }
+
+    // Contorno de um pixel. Sozinho parece detalhe supérfluo; na prática é ele
+    // que dá borda definida à peça em vez de deixá-la esfumaçar no fundo.
+    border.width: 1
+    border.color: Theme.alpha(Theme.fg, 0.07)
+
+    // Fio de luz no topo. É o que separa "vidro" de "papel": superfície
+    // translúcida pega luz na aresta superior, superfície opaca não.
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.leftMargin: parent.radius * 0.6
+        anchors.rightMargin: parent.radius * 0.6
+        anchors.topMargin: 1
+        height: 1
+        color: Theme.alpha(Theme.fg, 0.10)
+    }
 
     RowLayout {
         id: inner

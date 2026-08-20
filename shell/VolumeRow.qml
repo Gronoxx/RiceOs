@@ -22,7 +22,7 @@ ColumnLayout {
         Text {
             text: root.label
             color: Theme.fgDim
-            font.family: Theme.fontFamily
+            font.family: Theme.fontUI
             font.pixelSize: Theme.fontSize - 1
         }
 

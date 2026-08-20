@@ -62,7 +62,7 @@ RowLayout {
                 width: parent.width - 16
                 text: task.modelData.title
                 color: task.isActive ? Theme.fg : Theme.fgDim
-                font.family: Theme.fontFamily
+                font.family: Theme.fontUI
                 font.pixelSize: Theme.fontSize - 3
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter

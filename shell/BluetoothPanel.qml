@@ -75,7 +75,7 @@ Item {
                     Text {
                         text: "Bluetooth"
                         color: Theme.fg
-                        font.family: Theme.fontFamily
+                        font.family: Theme.fontUI
                         font.pixelSize: Theme.fontSize
                         font.weight: Font.DemiBold
                     }
@@ -85,7 +85,7 @@ Item {
                     Text {
                         text: root.adapter && root.adapter.discovering ? "procurando…" : ""
                         color: Theme.accent
-                        font.family: Theme.fontFamily
+                        font.family: Theme.fontUI
                         font.pixelSize: Theme.fontSize - 2
                     }
 
@@ -161,7 +161,7 @@ Item {
                                     Layout.fillWidth: true
                                     text: dev.modelData.name || dev.modelData.address
                                     color: dev.modelData.connected ? Theme.fg : Theme.fgDim
-                                    font.family: Theme.fontFamily
+                                    font.family: Theme.fontUI
                                     font.pixelSize: Theme.fontSize - 1
                                     elide: Text.ElideRight
                                 }
@@ -213,7 +213,7 @@ Item {
                           ? "nenhum dispositivo encontrado ainda"
                           : "adaptador desligado"
                     color: Theme.fgFaint
-                    font.family: Theme.fontFamily
+                    font.family: Theme.fontUI
                     font.pixelSize: Theme.fontSize - 2
                     wrapMode: Text.WordWrap
                 }
@@ -222,7 +222,7 @@ Item {
                     Layout.fillWidth: true
                     text: "clique conecta · botao direito esquece"
                     color: Theme.fgFaint
-                    font.family: Theme.fontFamily
+                    font.family: Theme.fontUI
                     font.pixelSize: Theme.fontSize - 3
                 }
             }

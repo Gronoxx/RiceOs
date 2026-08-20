@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Estetica interna do gerenciador de arquivos.
+#
+# O Dolphin sai de fabrica na vista de detalhes, com icones de 16px e nenhuma
+# previa ligada — e' isso, e nao o tema, que faz as pastas parecerem retangulos
+# estaticos. Os geradores de miniatura ja vem instalados no EndeavourOS; so'
+# ninguem os liga.
+#
+# Roda uma vez. Nao e' hook: sobrescrever a vista a cada troca de tema apagaria
+# o que o usuario ajustar depois. As CORES continuam vindo do motor de temas,
+# pelo kdeglobals.
+
+set -u
+w() { kwriteconfig6 --file "$1" --group "$2" --key "$3" "$4"; }
+
+# ── janela ───────────────────────────────────────────────────────────────────
+w dolphinrc General ShowFullPath           false
+w dolphinrc General ShowSelectionToggle    true    # marcador ao passar o mouse
+w dolphinrc General BrowseThroughArchives  true
+w dolphinrc General ShowZoomSlider         true
+w dolphinrc General UseTabForSwitchingSplitView true
+w dolphinrc General RememberOpenedTabs     false
+w dolphinrc General ModifiedStartupSettings true
+w dolphinrc General FilterBar              false
+w dolphinrc MainWindow MenuBar             Disabled   # barra de ferramentas so'
+
+# Painel lateral de lugares com icones legiveis, nao 16px.
+w dolphinrc PlacesPanel IconSize           32
+w dolphinrc "KFileDialog Settings" "Places Icons Auto-resize" false
+w dolphinrc "KFileDialog Settings" "Places Icons Static Size" 32
+
+# ── vista de icones: o que o usuario ve' ao abrir ────────────────────────────
+# 80px e' o ponto em que a arte da pasta do Colloid aparece de fato; abaixo
+# disso ela vira um bloco de cor.
+w dolphinrc IconsMode   PreviewSize        80
+w dolphinrc IconsMode   TextWidthIndex     3
+w dolphinrc IconsMode   MaximumTextLines   2
+w dolphinrc CompactMode PreviewSize        32
+w dolphinrc CompactMode IconSize           32
+w dolphinrc DetailsMode PreviewSize        32
+w dolphinrc DetailsMode IconSize           32
+w dolphinrc DetailsMode ExpandableFolders  true
+
+# ── previas ──────────────────────────────────────────────────────────────────
+# Todos os geradores presentes no sistema, e nao so' a lista curta padrao.
+# 'directorythumbnail' fica de fora de proposito: ele cobre a arte da pasta
+# com miniaturas do conteudo, e o mosaico resultante suja a grade inteira.
+plugins=$(ls /usr/share/kservices6/ /usr/share/kservices5/ 2>/dev/null \
+          | grep -oP '^\K[a-z0-9]+thumbnail(?=\.desktop$)' \
+          | grep -v '^directorythumbnail$' | sort -u | paste -sd,)
+[ -n "$plugins" ] || plugins="imagethumbnail,jpegthumbnail,svgthumbnail,ffmpegthumbs,audiothumbnail,textthumbnail,fontthumbnail,directorythumbnail,comicbookthumbnail,opendocumentthumbnail,windowsimagethumbnail"
+w dolphinrc PreviewSettings Plugins        "$plugins"
+w dolphinrc PreviewSettings MaximumRemoteSize 0
+
+# ── vista padrao de TODA pasta ───────────────────────────────────────────────
+# Vive fora do dolphinrc: e' o .directory global.
+vp="$HOME/.local/share/dolphin/view_properties/global"
+mkdir -p "$vp"
+cat > "$vp/.directory" <<EOF
+[Dolphin]
+PreviewsShown=true
+SortFoldersFirst=true
+SortRole=text
+SortOrder=0
+ViewMode=0
+GroupedSorting=false
+VisibleRoles=Icons_text
+Version=4
+Timestamp=$(date +%Y,%-m,%-d,%-H,%-M,%-S)
+EOF
+
+
+# ── layout da janela ───────────────────────────────────────────────────────
+# O State e' o blob binario do QMainWindow. Sem ele o Dolphin abre TODOS os
+# paineis de uma vez (arvore + informacoes + terminal embutido) e a janela vira
+# um mosaico. Com o State de fabrica ele abre so' os lugares, mas com 83px de
+# largura — estreito demais, os nomes viram reticencias.
+#
+# Entao gravamos o layout de fabrica com um unico valor trocado: 83 -> 210, nos
+# dois offsets onde essa largura aparece (a area de dock e o painel em si).
+STATE_RC="$HOME/.local/state/dolphinstaterc"
+mkdir -p "$(dirname "$STATE_RC")"
+python3 - "$STATE_RC" <<'EOPY'
+import base64, struct, subprocess, sys
+B64 = ("AAAA/wAAAAD9AAAAAwAAAAAAAABTAAADVvwCAAAAAvsAAAAWAGYAbwBsAGQAZQByAHMARABvAGMAaw"
+       "AAAAAA/////wAAAAAA////+wAAABQAcABsAGEAYwBlAHMARABvAGMAawEAAAAuAAADVgAAAFMA////"
+       "AAAAAQAAAAAAAAAA/AIAAAAB+wAAABAAaQBuAGYAbwBEAG8AYwBrAAAAAAD/////AAAAAAD///8AAA"
+       "ADAAAAAAAAAAD8AQAAAAH7AAAAGAB0AGUAcgBtAGkAbgBhAGwARABvAGMAawAAAAAA/////wAAAAAA"
+       "////AAAFdAAAA1YAAAAEAAAABAAAAAgAAAAI/AAAAAEAAAACAAAAAQAAABYAbQBhAGkAbgBUAG8AbwBs"
+       "AEIAYQByAQAAAAD/////AAAAAAAAAAA=")
+raw = bytearray(base64.b64decode(B64))
+for off in (17, 109):
+    raw[off:off+4] = struct.pack(">i", 210)
+subprocess.run(["kwriteconfig6", "--file", sys.argv[1], "--group", "State",
+                "--key", "State", base64.b64encode(bytes(raw)).decode()], check=False)
+EOPY
+
+# ── miniaturas de video de verdade ───────────────────────────────────────────
+w kservicemenurc Show ffmpegthumbs true 2>/dev/null
+
+echo "Dolphin configurado: vista de icones 80px, previas ligadas, lugares 32px."
+echo "Icones: $(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d \')"

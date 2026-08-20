@@ -88,7 +88,7 @@ Scope {
                 Text {
                     text: "Configurações"
                     color: Theme.fg
-                    font.family: Theme.fontFamily
+                    font.family: Theme.fontUI
                     font.pixelSize: Theme.fontSize + 6
                     font.weight: Font.Bold
                 }
@@ -104,14 +104,14 @@ Scope {
                             Layout.fillWidth: true
                             text: "TEMA"
                             color: Theme.fgFaint
-                            font.family: Theme.fontFamily
+                            font.family: Theme.fontUI
                             font.pixelSize: Theme.fontSize - 3
                             font.letterSpacing: 1.3
                         }
                         Text {
                             text: Theme.themeLabel
                             color: Theme.accent
-                            font.family: Theme.fontFamily
+                            font.family: Theme.fontUI
                             font.pixelSize: Theme.fontSize - 2
                             font.weight: Font.DemiBold
                         }
@@ -144,7 +144,7 @@ Scope {
                                     anchors.centerIn: parent
                                     text: chip.modelData
                                     color: chip.current ? Theme.fg : Theme.fgDim
-                                    font.family: Theme.fontFamily
+                                    font.family: Theme.fontUI
                                     font.pixelSize: Theme.fontSize - 2
                                     font.weight: chip.current ? Font.DemiBold : Font.Normal
                                 }
@@ -171,7 +171,7 @@ Scope {
                     Text {
                         text: "SISTEMA"
                         color: Theme.fgFaint
-                        font.family: Theme.fontFamily
+                        font.family: Theme.fontUI
                         font.pixelSize: Theme.fontSize - 3
                         font.letterSpacing: 1.3
                     }
@@ -214,14 +214,14 @@ Scope {
                                         Layout.alignment: Qt.AlignHCenter
                                         text: tool.modelData.label
                                         color: Theme.fg
-                                        font.family: Theme.fontFamily
+                                        font.family: Theme.fontUI
                                         font.pixelSize: Theme.fontSize - 3
                                     }
                                     Text {
                                         Layout.alignment: Qt.AlignHCenter
                                         text: tool.modelData.hint
                                         color: Theme.fgFaint
-                                        font.family: Theme.fontFamily
+                                        font.family: Theme.fontUI
                                         font.pixelSize: Theme.fontSize - 5
                                     }
                                 }
@@ -242,7 +242,7 @@ Scope {
                     Layout.fillWidth: true
                     text: "Super+, abre isto  ·  Esc fecha"
                     color: Theme.fgFaint
-                    font.family: Theme.fontFamily
+                    font.family: Theme.fontUI
                     font.pixelSize: Theme.fontSize - 3
                     horizontalAlignment: Text.AlignHCenter
                 }

@@ -1,36 +1,82 @@
 #!/usr/bin/env bash
-# Aparência: ícones, tema GTK e cursor.
+# Aparência: ícones, tema GTK e cursor — todos derivados do tema ativo.
 #
-# A suíte WhiteSur (macOS Big Sur) tem variantes clara e escura; escolhemos
-# pela chave [meta].mode do tema, para o conjunto nunca ficar meio claro e
-# meio escuro.
-#
-# Sem isto o GTK continua em breeze-dark e o cursor no "default" do X — que é
-# a origem do aspecto datado, não a barra nem o compositor.
+# O ponto não óbvio é o TEMA DE ÍCONES. O Colloid vem em nove cores, e
+# escolhemos a variante pelo MATIZ do acento do tema: com Sukuna as pastas
+# ficam vermelhas, com Gojo azuis, com Nature Green verdes. Sem isso as pastas
+# eram retângulos monocromáticos escuros — a origem do aspecto "estático e
+# feio" no gerenciador de arquivos.
 
 command -v gsettings >/dev/null 2>&1 || exit 0
-
 THEME_JSON="$HOME/.config/rice/theme.json"
-mode=dark
-[ -r "$THEME_JSON" ] && grep -q '"mode"[[:space:]]*:[[:space:]]*"light"' "$THEME_JSON" && mode=light
+[ -r "$THEME_JSON" ] || exit 0
 
-if [ "$mode" = light ]; then
-    icons="WhiteSur-light"; gtk="WhiteSur-Light"
+read -r MODE ACCENT <<< "$(python3 - "$THEME_JSON" <<'PY'
+import json, sys, colorsys
+d = json.load(open(sys.argv[1]))
+print(d.get("meta", {}).get("mode", "dark"), d.get("palette", {}).get("accent", "#7AA2F7"))
+PY
+)"
+
+# Matiz e saturação do acento decidem a família de cor dos ícones.
+VARIANT="$(python3 - "$ACCENT" <<'PY'
+import colorsys, sys
+h = sys.argv[1].lstrip("#")
+r, g, b = (int(h[i:i+2], 16) / 255 for i in (0, 2, 4))
+hue, light, sat = colorsys.rgb_to_hls(r, g, b)
+deg = hue * 360
+if sat < 0.18:          print("Grey")
+elif deg < 20:          print("Red")
+elif deg < 45:          print("Orange")
+elif deg < 70:          print("Yellow")
+elif deg < 160:         print("Green")
+elif deg < 200:         print("Teal")
+elif deg < 260:         print("")        # azul é o Colloid padrão
+elif deg < 300:         print("Purple")
+elif deg < 340:         print("Pink")
+else:                   print("Red")
+PY
+)"
+
+if [ "$MODE" = light ]; then
+    suffix="Light"; gtk="WhiteSur-Light"
 else
-    icons="WhiteSur-dark";  gtk="WhiteSur-Dark"
+    suffix="Dark";  gtk="WhiteSur-Dark"
 fi
 
+if [ -n "$VARIANT" ]; then
+    icons="Colloid-${VARIANT}-${suffix}"
+else
+    icons="Colloid-${suffix}"
+fi
+# Se a combinação não existir, cai no Colloid padrão em vez de sumir.
+[ -d "/usr/share/icons/$icons" ] || icons="Colloid-${suffix}"
+[ -d "/usr/share/icons/$icons" ] || icons="Colloid"
+
 iface=org.gnome.desktop.interface
-gsettings set $iface icon-theme   "$icons"          2>/dev/null
+gsettings set $iface icon-theme   "$icons"           2>/dev/null
 gsettings set $iface cursor-theme "WhiteSur-cursors" 2>/dev/null
 gsettings set $iface cursor-size  24                 2>/dev/null
-gsettings set $iface font-name    "Noto Sans 10"     2>/dev/null
+gsettings set $iface gtk-theme    "$gtk"             2>/dev/null
 
-# O GTK do nosso motor já pinta as cores; o WhiteSur entra pela FORMA
-# (cantos, sombras, controles), não pela paleta.
-gsettings set $iface gtk-theme "$gtk" 2>/dev/null
 
-# XCURSOR para apps que não passam pelo gsettings (inclusive o compositor).
+# Apps KDE leem daqui, não do gsettings. O --notify é o que importa: sem ele a
+# escrita só vale para o próximo app que abrir, e o Dolphin já na tela fica com
+# as pastas da paleta antiga enquanto o resto da janela já trocou de cor — que
+# é exatamente o "distoar" a evitar. No KF6 a propagação é por KConfigWatcher;
+# os sinais legados de KIconLoader/KGlobalSettings foram testados aqui e não
+# surtem efeito.
+kwriteconfig6 --file kdeglobals --group Icons --key Theme "$icons" --notify 2>/dev/null
+
+# ...e o --notify sozinho nao basta: ele emite o ConfigChanged certo
+# (org.kde.kconfig.notify no /kdeglobals, grupo Icons — verificado por
+# dbus-monitor), mas o KIconLoader dos apps ja abertos nao age sobre ele e
+# fica com as pastas da cor antiga. Quem realmente forca a recarga em quem
+# ja esta na tela e este binario do proprio Plasma.
+if [ -x /usr/lib/plasma-changeicons ]; then
+    /usr/lib/plasma-changeicons "$icons" >/dev/null 2>&1
+fi
+
 mkdir -p "$HOME/.icons/default"
 cat > "$HOME/.icons/default/index.theme" <<EOF
 [Icon Theme]

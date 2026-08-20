@@ -18,13 +18,13 @@ void main() {
 
     // Brasa de fundo, subindo devagar.
     float heat = fbm(vec2(p.x * 1.6, p.y * 1.2 - t * 0.12), 4);
-    col = mixLinear(col, c1.rgb, heat * 0.35);
+    col = mixLinear(col, c1.rgb, heat * 0.20);
 
     // ── fissuras em tres escalas ─────────────────────────────────────────
     float crack = 0.0;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 2; i++) {
         float fi = float(i);
-        float scale = 2.0 + fi * 2.6;
+        float scale = 1.3 + fi * 1.9;
         vec2  q = p * scale + m * (1.0 - fi * 0.3) + vec2(fi * 17.3, fi * 9.1);
 
         float n = fbm(q + vec2(t * 0.02, 0.0), 4);
@@ -32,14 +32,14 @@ void main() {
         float ridge = 1.0 - abs(n - 0.5) * 2.0;
 
         // A largura respira com os graves — a rachadura abre e cicatriza.
-        float width = 0.955 - bass * 0.055 - fi * 0.006;
+        float width = 0.976 - bass * 0.030 - fi * 0.004;
         crack += smoothstep(width, 1.0, ridge) / (1.0 + fi * 0.6);
     }
     crack = clamp(crack, 0.0, 1.0);
 
     // Nucleo claro dentro da fissura, borda mais escura: da' profundidade.
-    col = mixLinear(col, c2.rgb, crack * 0.85);
-    col += c3.rgb * pow(crack, 3.0) * (0.5 + energy * 0.9);
+    col = mixLinear(col, c2.rgb, crack * 0.50);
+    col += c3.rgb * pow(crack, 4.0) * (0.16 + energy * 0.45);
 
     // ── marcas que acendem no ritmo ──────────────────────────────────────
     float marks = 0.0;
@@ -50,11 +50,14 @@ void main() {
                   * smoothstep(0.16, 0.02, abs(p.y - c.y));
         marks += bar;
     }
-    col += c2.rgb * marks * bass * 0.55;
+    col += c2.rgb * marks * bass * 0.30;
 
     col = composeArt(col, artTexture, uv, mouse, t, energy, c2.rgb, c3.rgb);
 
     col *= vignette(uv, 0.55);
+    // Cenario, nao protagonista: puxa o campo de volta ao fundo.
+    col = calm(col, c0.rgb, 0.70);
+
     col = dither(col, gl_FragCoord.xy);
     fragColor = vec4(col, 1.0) * qt_Opacity;
 }

@@ -34,7 +34,7 @@ Item {
             anchors.centerIn: parent
             text: root.text
             color: Theme.fg
-            font.family: Theme.fontFamily
+            font.family: Theme.fontUI
             font.pixelSize: Theme.fontSize - 1
         }
     }

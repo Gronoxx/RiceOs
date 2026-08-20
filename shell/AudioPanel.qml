@@ -84,7 +84,7 @@ Item {
                                 anchors.centerIn: parent
                                 text: modelData
                                 color: tabs.current === index ? Theme.accent : Theme.fgDim
-                                font.family: Theme.fontFamily
+                                font.family: Theme.fontUI
                                 font.pixelSize: Theme.fontSize - 1
                                 font.weight: tabs.current === index ? Font.DemiBold : Font.Normal
                                 Behavior on color { ColorAnimation { duration: 150 } }
@@ -127,7 +127,7 @@ Item {
                         Text {
                             text: "DISPOSITIVOS"
                             color: Theme.fgFaint
-                            font.family: Theme.fontFamily
+                            font.family: Theme.fontUI
                             font.pixelSize: Theme.fontSize - 3
                             font.letterSpacing: 1.2
                         }
@@ -151,7 +151,7 @@ Item {
                         Text {
                             text: "ENTRADAS"
                             color: Theme.fgFaint
-                            font.family: Theme.fontFamily
+                            font.family: Theme.fontUI
                             font.pixelSize: Theme.fontSize - 3
                             font.letterSpacing: 1.2
                         }
@@ -171,7 +171,7 @@ Item {
                             text: "Equalizador, compressor e correcao de ambiente rodam no EasyEffects, "
                                 + "que se aplica a qualquer saida — inclusive ao fone no cabo."
                             color: Theme.fgDim
-                            font.family: Theme.fontFamily
+                            font.family: Theme.fontUI
                             font.pixelSize: Theme.fontSize - 2
                             wrapMode: Text.WordWrap
                         }

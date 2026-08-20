@@ -118,7 +118,7 @@ Scope {
                                 Layout.fillWidth: true
                                 text: card.modelData.summary
                                 color: Theme.fg
-                                font.family: Theme.fontFamily
+                                font.family: Theme.fontUI
                                 font.pixelSize: Theme.fontSize - 1
                                 font.weight: Font.DemiBold
                                 elide: Text.ElideRight
@@ -127,7 +127,7 @@ Scope {
                             Text {
                                 text: card.modelData.appName
                                 color: Theme.fgFaint
-                                font.family: Theme.fontFamily
+                                font.family: Theme.fontUI
                                 font.pixelSize: Theme.fontSize - 3
                             }
                         }
@@ -137,7 +137,7 @@ Scope {
                             visible: card.modelData.body.length > 0
                             text: card.modelData.body
                             color: Theme.fgDim
-                            font.family: Theme.fontFamily
+                            font.family: Theme.fontUI
                             font.pixelSize: Theme.fontSize - 2
                             wrapMode: Text.WordWrap
                             maximumLineCount: 4

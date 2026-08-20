@@ -212,7 +212,7 @@ Scope {
                     visible: root.activity.length > 0
                     text: root.activity
                     color: Theme.fgFaint
-                    font.family: Theme.fontFamily
+                    font.family: Theme.fontUI
                     font.pixelSize: Theme.fontSize - 1
                     font.italic: true
                 }
@@ -236,7 +236,7 @@ Scope {
                         Text {
                             text: "isto vai alterar arquivos:"
                             color: Theme.warning
-                            font.family: Theme.fontFamily
+                            font.family: Theme.fontUI
                             font.pixelSize: Theme.fontSize - 2
                             font.weight: Font.DemiBold
                         }
@@ -245,7 +245,7 @@ Scope {
                             Layout.fillWidth: true
                             text: root.confirmPreview
                             color: Theme.fg
-                            font.family: Theme.fontFamily
+                            font.family: Theme.fontUI
                             font.pixelSize: Theme.fontSize
                             wrapMode: Text.WrapAnywhere
                         }
@@ -277,7 +277,7 @@ Scope {
                     visible: root.answer.length > 0
                     text: root.answer
                     color: Theme.fgDim
-                    font.family: Theme.fontFamily
+                    font.family: Theme.fontUI
                     font.pixelSize: Theme.fontSize + 1
                     wrapMode: Text.WordWrap
                     lineHeight: 1.35

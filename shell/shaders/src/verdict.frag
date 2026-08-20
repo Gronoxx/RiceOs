@@ -63,6 +63,9 @@ void main() {
     col = composeArt(col, artTexture, uv, mouse, t, energy, c2.rgb, c3.rgb);
 
     col *= vignette(uv, 0.60);
+    // Cenario, nao protagonista: puxa o campo de volta ao fundo.
+    col = calm(col, c0.rgb, 0.55);
+
     col = dither(col, gl_FragCoord.xy);
     fragColor = vec4(col, 1.0) * qt_Opacity;
 }

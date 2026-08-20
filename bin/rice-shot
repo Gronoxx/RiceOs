@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# rice-shot — fotografa o shell sem o usuário trocar de sessão.
+#
+# POR QUE ASSIM E NÃO DE OUTRO JEITO
+# A tentação é rodar o Hyprland aninhado dentro do Plasma e capturar. Não
+# funciona: o KWin suspende os frame callbacks da janela do compositor filho, e
+# um compositor que não recebe frame callback não renderiza — `grim` e
+# `wf-recorder` ficam esperando um quadro que nunca chega, mesmo com a janela
+# ativa, visível e com DPMS ligado (tudo verificado).
+#
+# Também não adianta empilhar um compositor por baixo do Hyprland: sway e
+# weston expõem xdg_wm_base v5 e o aquamarine exige v6, então o Hyprland aborta
+# com CBackend::create() failed. E não há backend headless nesta versão.
+#
+# A saída é notar que o SHELL não precisa do Hyprland — precisa de layer-shell.
+# O sway em modo headless tem layer-shell, não tem janela para ficar oculta
+# (logo sempre renderiza) e implementa wlr-screencopy. O Quickshell roda dentro
+# dele exatamente como na sessão real.
+#
+#     sway (headless, sem tela)  ->  quickshell  ->  grim
+#
+# O que NÃO dá para ver por aqui: workspaces e janelas, que vêm do Hyprland —
+# a cápsula correspondente aparece vazia. Todo o resto é fiel.
+#
+# USO
+#   rice-shot saida.png [tema] [ipc-alvo ipc-metodo] [espera]
+#
+#   rice-shot barra.png
+#   rice-shot sukuna.png sukuna
+#   rice-shot menu.png gojo apps toggle
+#   rice-shot energia.png "" power toggle
+
+set -u
+OUT="${1:?uso: rice-shot saida.png [tema] [alvo metodo] [espera]}"
+TEMA="${2:-}"
+IPC_ALVO="${3:-}"
+IPC_METODO="${4:-}"
+ESPERA="${5:-13}"
+
+command -v sway >/dev/null || { echo "rice-shot: falta o pacote 'sway'" >&2; exit 1; }
+command -v grim >/dev/null || { echo "rice-shot: falta o pacote 'grim'" >&2; exit 1; }
+
+TMP=$(mktemp -d)
+SWAY_PID=""
+cleanup() {
+    pkill -x qs 2>/dev/null
+    [ -n "$SWAY_PID" ] && kill "$SWAY_PID" 2>/dev/null
+    sleep 1
+    [ -n "$SWAY_PID" ] && kill -9 "$SWAY_PID" 2>/dev/null
+    rm -rf "$TMP"
+}
+trap cleanup EXIT
+
+sockets() { ls "$XDG_RUNTIME_DIR"/wayland-* 2>/dev/null | grep -v '\.lock$' | sort; }
+
+pkill -x qs 2>/dev/null
+pkill -x sway 2>/dev/null
+sleep 2
+antes=$(sockets)
+
+cat > "$TMP/sway.conf" <<EOF
+output HEADLESS-1 resolution 1600x900 position 0,0
+default_border none
+focus_follows_mouse no
+EOF
+WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
+    sway -c "$TMP/sway.conf" > "$TMP/sway.log" 2>&1 &
+SWAY_PID=$!
+
+for _ in $(seq 30); do
+    WD=$(comm -13 <(echo "$antes") <(sockets) | tail -1 | xargs -r basename)
+    [ -n "${WD:-}" ] && break
+    sleep 0.3
+done
+[ -n "${WD:-}" ] || { echo "rice-shot: sway headless não subiu" >&2; sed 's/^/  /' "$TMP/sway.log" >&2; exit 1; }
+
+[ -n "$TEMA" ] && "$HOME/.rice/bin/rice" set "$TEMA" >/dev/null 2>&1
+
+export WAYLAND_DISPLAY="$WD"
+unset DISPLAY
+setsid env QT_QPA_PLATFORM=wayland qs -p "$HOME/.rice/shell/shell.qml" > "$TMP/qs.log" 2>&1 &
+sleep "$ESPERA"
+
+if [ -n "$IPC_ALVO" ] && [ -n "$IPC_METODO" ]; then
+    timeout 10 qs -p "$HOME/.rice/shell/shell.qml" ipc call "$IPC_ALVO" "$IPC_METODO" >/dev/null 2>&1
+    sleep 4
+fi
+
+if ! timeout 20 grim "$OUT" 2>"$TMP/grim.log"; then
+    echo "rice-shot: captura falhou" >&2; sed 's/^/  /' "$TMP/grim.log" >&2; exit 1
+fi
+
+# grep -c ja imprime "0" quando nao acha; o `|| echo 0` de reflexo
+# acrescentaria um segundo zero e o teste numerico abaixo quebraria.
+erros=$(grep -ciE 'ERROR|Failed to load' "$TMP/qs.log" 2>/dev/null)
+erros=${erros:-0}
+echo "$OUT  ($(stat -c%s "$OUT") bytes, ${erros} erro(s) no shell)"
+[ "${erros:-0}" -gt 0 ] && grep -iE 'ERROR|Failed to load' "$TMP/qs.log" | head -5 | cut -c1-130 | sed 's/^/  /'
+exit 0

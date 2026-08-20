@@ -67,6 +67,12 @@ Item {
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: mouseEvent => {
+            // A onda de transicao nasce onde o dedo tocou, nao no centro fixo.
+            const p = root.mapToGlobal(mouseEvent.x, mouseEvent.y);
+            if (typeof themeWave !== "undefined" && root.Window.window) {
+                themeWave.originX = p.x / Math.max(1, root.Window.window.screen.width);
+                themeWave.originY = p.y / Math.max(1, root.Window.window.screen.height);
+            }
             if (mouseEvent.button === Qt.RightButton) prevTheme.running = true;
             else nextTheme.running = true;
         }

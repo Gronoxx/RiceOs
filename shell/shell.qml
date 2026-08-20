@@ -33,4 +33,6 @@ ShellRoot {
     AppMenu {}
 
     SettingsPanel {}
+
+    ThemeTransition { id: themeWave }
 }

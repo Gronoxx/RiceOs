@@ -87,3 +87,13 @@ vec3 dither(vec3 color, vec2 fragCoord) {
     float n = hash21(fragCoord) - 0.5;
     return color + n / 255.0;
 }
+
+
+// Domar o campo: puxa o resultado de volta em direcao ao fundo do tema.
+//
+// Um wallpaper e' cenario, nao protagonista. Sem isto os shaders mais
+// energicos (fissure, flow, godspeed) brigam com as janelas por atencao — o
+// oposto de "limpo". `amount` 0 = so' o fundo; 1 = efeito cheio.
+vec3 calm(vec3 field, vec3 ground, float amount) {
+    return mixLinear(ground, field, amount);
+}

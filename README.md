@@ -140,3 +140,58 @@ Tudo vai para `~/.local/share/jarvis/actions.jsonl`, com desfazer.
 ```bash
 rice-doctor      # estado do ambiente inteiro
 ```
+
+## Ver o ambiente sem trocar de sessao
+
+```bash
+rice-shot saida.png                       # a barra, no tema atual
+rice-shot menu.png gojo apps toggle       # troca de tema e abre um painel
+rice-shot energia.png "" power toggle
+```
+
+Fotografa o shell de verdade — os mesmos `shell/*.qml` da sessao — sem o
+usuario sair do que esta fazendo.
+
+Nao e' o Hyprland aninhado, e nao e' por falta de tentar. O compositor filho
+aparece como janela dentro do KWin, mas o KWin suspende os frame callbacks
+dela, e um compositor que nao recebe frame callback nao renderiza: `grim` e
+`wf-recorder` esperam um quadro que nunca chega, mesmo com a janela ativa,
+visivel e com DPMS ligado. Empilhar outro compositor por baixo tambem nao
+resolve — sway e weston expoem `xdg_wm_base` v5 e o aquamarine exige v6, entao
+o Hyprland aborta em `CBackend::create()`; e esta versao nao tem backend
+headless.
+
+O que destrava e' notar que o SHELL nao depende do Hyprland — depende de
+layer-shell. O sway em modo headless tem layer-shell, nao tem janela para
+ficar oculta (entao sempre renderiza) e implementa `wlr-screencopy`. O
+Quickshell roda dentro dele igual a sessao real.
+
+    sway (headless, sem tela)  ->  quickshell  ->  grim
+
+Fica de fora so' o que vem do Hyprland: workspaces e lista de janelas, cuja
+capsula aparece vazia. Todo o resto e' fiel — inclusive o wallpaper com shader,
+que e' como os shaders foram calibrados.
+
+Para apps que nao sao do shell (Dolphin, por exemplo), o caminho e' um X
+virtual, que tambem nao toca a sessao do usuario:
+
+```bash
+Xvfb :99 -screen 0 1500x950x24 &
+DISPLAY=:99 QT_QPA_PLATFORM=xcb QT_QPA_PLATFORMTHEME=kde dolphin ~ &
+DISPLAY=:99 import -window root tela.png
+```
+
+## Gerenciador de arquivos
+
+```bash
+rice-setup-dolphin      # roda uma vez
+```
+
+O Dolphin sai de fabrica na vista de detalhes, com icones de 16px e nenhuma
+previa ligada — e' isso, e nao o tema, que faz as pastas parecerem retangulos.
+Os geradores de miniatura ja' vem instalados no EndeavourOS; ninguem os liga.
+
+As CORES continuam vindo do motor de temas pelo `kdeglobals`. O tema de ICONES
+tambem: o hook `22-appearance` escolhe a variante do Colloid pelo matiz do
+acento, entao com Sukuna as pastas ficam vermelhas, com Gojo azuis, com Nature
+Green verdes.

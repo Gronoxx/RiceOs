@@ -117,7 +117,7 @@ Scope {
                             Layout.alignment: Qt.AlignHCenter
                             text: tile.awaiting ? "confirmar?" : tile.modelData.label
                             color: tile.awaiting ? Theme.error : Theme.fg
-                            font.family: Theme.fontFamily
+                            font.family: Theme.fontUI
                             font.pixelSize: Theme.fontSize
                             font.weight: tile.awaiting ? Font.Bold : Font.Medium
                         }
@@ -127,7 +127,7 @@ Scope {
                             visible: tile.modelData.hint.length > 0 && !tile.awaiting
                             text: tile.modelData.hint
                             color: Theme.fgFaint
-                            font.family: Theme.fontFamily
+                            font.family: Theme.fontUI
                             font.pixelSize: Theme.fontSize - 3
                         }
                     }
@@ -157,7 +157,7 @@ Scope {
                   ? "clique de novo para confirmar · Esc cancela"
                   : "Esc fecha"
             color: Theme.fgFaint
-            font.family: Theme.fontFamily
+            font.family: Theme.fontUI
             font.pixelSize: Theme.fontSize - 1
         }
 

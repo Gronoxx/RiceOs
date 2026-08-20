@@ -123,14 +123,14 @@ Scope {
                         Layout.fillWidth: true
                         text: "atalhos"
                         color: Theme.fg
-                        font.family: Theme.fontFamily
+                        font.family: Theme.fontUI
                         font.pixelSize: Theme.fontSize + 7
                         font.weight: Font.Bold
                     }
                     Text {
                         text: "Esc fecha"
                         color: Theme.fgFaint
-                        font.family: Theme.fontFamily
+                        font.family: Theme.fontUI
                         font.pixelSize: Theme.fontSize - 1
                     }
                 }
@@ -154,7 +154,7 @@ Scope {
                             Text {
                                 text: modelData.title.toUpperCase()
                                 color: Theme.accent
-                                font.family: Theme.fontFamily
+                                font.family: Theme.fontUI
                                 font.pixelSize: Theme.fontSize - 3
                                 font.letterSpacing: 1.4
                                 font.weight: Font.DemiBold

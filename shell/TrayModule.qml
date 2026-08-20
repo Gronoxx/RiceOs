@@ -50,7 +50,7 @@ RowLayout {
                     anchors.centerIn: parent
                     text: (entry.modelData.title || "?").charAt(0).toUpperCase()
                     color: Theme.fgDim
-                    font.family: Theme.fontFamily
+                    font.family: Theme.fontUI
                     font.pixelSize: 10
                 }
             }

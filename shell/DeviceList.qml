@@ -69,7 +69,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     text: modelData.description || modelData.nickname || modelData.name
                     color: entry.isCurrent ? Theme.fg : Theme.fgDim
-                    font.family: Theme.fontFamily
+                    font.family: Theme.fontUI
                     font.pixelSize: Theme.fontSize - 2
                     font.weight: entry.isCurrent ? Font.DemiBold : Font.Normal
                     elide: Text.ElideRight
@@ -95,7 +95,7 @@ ColumnLayout {
         Layout.fillWidth: true
         text: "nenhum dispositivo"
         color: Theme.fgFaint
-        font.family: Theme.fontFamily
+        font.family: Theme.fontUI
         font.pixelSize: Theme.fontSize - 2
     }
 }

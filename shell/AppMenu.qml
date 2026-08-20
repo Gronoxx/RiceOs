@@ -129,7 +129,7 @@ Scope {
                         Layout.fillWidth: true
                         focus: root.open
                         color: Theme.fg
-                        font.family: Theme.fontFamily
+                        font.family: Theme.fontUI
                         font.pixelSize: Theme.fontSize + 4
                         selectionColor: Theme.alpha(Theme.accent, 0.4)
                         selectedTextColor: Theme.fg
@@ -155,7 +155,7 @@ Scope {
                     Text {
                         text: root.visible.length + (root.visible.length === 1 ? " app" : " apps")
                         color: Theme.fgFaint
-                        font.family: Theme.fontFamily
+                        font.family: Theme.fontUI
                         font.pixelSize: Theme.fontSize - 2
                     }
                 }
@@ -172,8 +172,8 @@ Scope {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
-                    cellWidth: 108
-                    cellHeight: 104
+                    cellWidth: 112
+                    cellHeight: 116
                     model: root.visible
                     boundsBehavior: Flickable.StopAtBounds
 
@@ -226,7 +226,7 @@ Scope {
                                             anchors.centerIn: parent
                                             text: (cell.modelData.name || "?").charAt(0).toUpperCase()
                                             color: Theme.fgDim
-                                            font.family: Theme.fontFamily
+                                            font.family: Theme.fontUI
                                             font.pixelSize: 20
                                             font.weight: Font.DemiBold
                                         }
@@ -237,7 +237,7 @@ Scope {
                                     Layout.fillWidth: true
                                     text: cell.modelData.name || ""
                                     color: cellMouse.containsMouse ? Theme.fg : Theme.fgDim
-                                    font.family: Theme.fontFamily
+                                    font.family: Theme.fontUI
                                     font.pixelSize: Theme.fontSize - 3
                                     horizontalAlignment: Text.AlignHCenter
                                     elide: Text.ElideRight
@@ -262,7 +262,7 @@ Scope {
                     Layout.fillWidth: true
                     text: "clique para abrir · Enter abre o primeiro · Esc fecha"
                     color: Theme.fgFaint
-                    font.family: Theme.fontFamily
+                    font.family: Theme.fontUI
                     font.pixelSize: Theme.fontSize - 3
                     horizontalAlignment: Text.AlignHCenter
                 }
