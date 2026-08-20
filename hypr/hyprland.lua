@@ -19,6 +19,8 @@ hl.env("__GLX_VENDOR_LIBRARY_NAME",  "nvidia")
 hl.env("NVD_BACKEND",                "direct")
 
 hl.env("QT_QPA_PLATFORM",                      "wayland;xcb")
+-- Sem isto, apps Qt fora do Plasma ignoram o tema e saem cinza.
+hl.env("QT_QPA_PLATFORMTHEME",                 "qt6ct")
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION",  "1")
 hl.env("QT_AUTO_SCREEN_SCALE_FACTOR",          "1")
 hl.env("GDK_BACKEND",                          "wayland,x11")
@@ -171,6 +173,10 @@ hl.bind(mod .. " + slash", hl.dsp.exec_cmd("qs ipc call help toggle"),
 hl.bind(mod .. " + H",     hl.dsp.exec_cmd("qs ipc call help toggle"),
         { description = "mostrar os atalhos" })
 
+-- Menu de energia: bloquear, suspender, sair, reiniciar, desligar.
+hl.bind(mod .. " + X", hl.dsp.exec_cmd("qs ipc call power toggle"),
+        { description = "menu de energia" })
+
 -- ambiente autoral
 hl.bind(mod .. " + T",          hl.dsp.exec_cmd(home .. "/.rice/bin/rice next"))
 hl.bind(mod .. " + SHIFT + T",  hl.dsp.exec_cmd(home .. "/.rice/bin/rice prev"))
@@ -307,6 +313,16 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("quickshell -p " .. home .. "/.rice/shell/shell.qml")
     -- Um terminal ja aberto: assim a sessao nunca comeca numa tela que
     -- parece nao responder a nada.
+    -- Monta pendrive e cartao sozinho, com notificacao.
+    hl.exec_cmd("udiskie --no-tray --notify --automount")
+
+    -- Sem isto, o que voce copia some quando fecha a janela de origem:
+    -- no Wayland quem guarda a area de transferencia e' o app, nao o sistema.
+    hl.exec_cmd("wl-clip-persist --clipboard regular")
+
+    -- Reduz a luz azul depois das 20h.
+    hl.exec_cmd("hyprsunset -t 4000")
+
     hl.exec_cmd("ghostty")
 end)
 

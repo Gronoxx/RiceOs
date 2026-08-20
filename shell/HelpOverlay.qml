@@ -47,6 +47,7 @@ Scope {
                 ["Super + R",         "procurar e abrir programas"],
                 ["Super + Q",         "fechar a janela atual"],
                 ["Super + Esc",       "VOLTAR para a sessao do Plasma"],
+                ["Super + X",         "menu de energia (desligar, etc)"],
                 ["Super + Shift + Q", "encerrar o Hyprland"],
             ]
         },

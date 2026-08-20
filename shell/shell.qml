@@ -27,4 +27,6 @@ ShellRoot {
     JarvisOverlay {}
 
     HelpOverlay {}
+
+    PowerMenu {}
 }
