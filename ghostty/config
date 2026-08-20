@@ -21,15 +21,27 @@ adjust-cell-height = 12%
 window-padding-x        = 14
 window-padding-y        = 10
 window-padding-balance  = true
-window-decoration       = none
+# Com janelas flutuantes, a barra de titulo e' de onde se arrasta e onde
+# fica o botao de fechar. Escondê-la so' fazia sentido no modelo de tiling,
+# em que a janela nunca se move com o mouse.
+window-decoration       = auto
 window-theme            = ghostty
 window-inherit-working-directory = true
 
 # Abas no topo. A barra so' aparece quando ha mais de uma aba, entao com uma
 # janela unica o terminal continua limpo.
 gtk-tabs-location     = top
-gtk-titlebar          = false
-gtk-single-instance   = true
+gtk-titlebar          = true
+# INSTANCIA UNICA DESLIGADA de proposito.
+#
+# Com ela ligada, o Ghostty vira um daemon e todo `ghostty` seguinte pede uma
+# janela a ESSE daemon. Se o daemon ficou de outra sessao Wayland (o Plasma,
+# por exemplo), a janela abre la' — e a sessao nova fica sem terminal nenhum,
+# mesmo com o autostart tendo rodado.
+#
+# Custo de desligar: cada janela e' um processo, abre alguns milissegundos
+# mais devagar. Barato perto de "entrei e nao tenho terminal".
+gtk-single-instance   = false
 
 # ---------------------------------------------------------------- cursor
 cursor-style           = bar
