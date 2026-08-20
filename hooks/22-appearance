@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Aparência: ícones, tema GTK e cursor.
+#
+# A suíte WhiteSur (macOS Big Sur) tem variantes clara e escura; escolhemos
+# pela chave [meta].mode do tema, para o conjunto nunca ficar meio claro e
+# meio escuro.
+#
+# Sem isto o GTK continua em breeze-dark e o cursor no "default" do X — que é
+# a origem do aspecto datado, não a barra nem o compositor.
+
+command -v gsettings >/dev/null 2>&1 || exit 0
+
+THEME_JSON="$HOME/.config/rice/theme.json"
+mode=dark
+[ -r "$THEME_JSON" ] && grep -q '"mode"[[:space:]]*:[[:space:]]*"light"' "$THEME_JSON" && mode=light
+
+if [ "$mode" = light ]; then
+    icons="WhiteSur-light"; gtk="WhiteSur-Light"
+else
+    icons="WhiteSur-dark";  gtk="WhiteSur-Dark"
+fi
+
+iface=org.gnome.desktop.interface
+gsettings set $iface icon-theme   "$icons"          2>/dev/null
+gsettings set $iface cursor-theme "WhiteSur-cursors" 2>/dev/null
+gsettings set $iface cursor-size  24                 2>/dev/null
+gsettings set $iface font-name    "Noto Sans 10"     2>/dev/null
+
+# O GTK do nosso motor já pinta as cores; o WhiteSur entra pela FORMA
+# (cantos, sombras, controles), não pela paleta.
+gsettings set $iface gtk-theme "$gtk" 2>/dev/null
+
+# XCURSOR para apps que não passam pelo gsettings (inclusive o compositor).
+mkdir -p "$HOME/.icons/default"
+cat > "$HOME/.icons/default/index.theme" <<EOF
+[Icon Theme]
+Name=Default
+Comment=cursor do ambiente
+Inherits=WhiteSur-cursors
+EOF
+
+exit 0

@@ -7,6 +7,7 @@
 
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Services.SystemTray
 import QtQuick
 import QtQuick.Layouts
 
@@ -64,40 +65,62 @@ PanelWindow {
             anchors.rightMargin: Theme.padding
             spacing: Theme.gap
 
-            // ── esquerda ────────────────────────────────────────────────
+            // ── esquerda: identidade e navegação ────────────────────────
             AppsButton {
                 Layout.alignment: Qt.AlignVCenter
             }
 
-            Workspaces {
+            Capsule {
                 Layout.alignment: Qt.AlignVCenter
+                spacing: 7
+                Workspaces {}
             }
 
             Item { Layout.fillWidth: true; Layout.preferredWidth: 1 }
 
-            // ── centro ──────────────────────────────────────────────────
-            // Com janelas flutuantes, saber o titulo da ativa importa menos
-            // que ver TUDO que esta aberto e poder clicar.
+            // ── centro: o que está aberto ───────────────────────────────
             TaskBar {
                 Layout.alignment: Qt.AlignVCenter
-                Layout.maximumWidth: bar.width * 0.46
+                Layout.maximumWidth: bar.width * 0.42
             }
 
             Item { Layout.fillWidth: true; Layout.preferredWidth: 1 }
 
-            // ── direita ─────────────────────────────────────────────────
+            // ── direita: estado, agrupado por assunto ───────────────────
             RowLayout {
                 Layout.alignment: Qt.AlignVCenter
-                spacing: Theme.gap + 2
+                spacing: 7
 
-                TrayModule {}
                 MediaModule {}
-                SysMon {}
-                NetworkModule {}
-                BluetoothModule {}
-                AudioModule {}
-                ThemeIndicator {}
-                Clock {}
+
+                Capsule {
+                    Layout.alignment: Qt.AlignVCenter
+                    visible: SystemTray.items && SystemTray.items.values.length > 0
+                    TrayModule {}
+                }
+
+                Capsule {
+                    Layout.alignment: Qt.AlignVCenter
+                    interactive: true
+                    SysMon {}
+                }
+
+                Capsule {
+                    Layout.alignment: Qt.AlignVCenter
+                    interactive: true
+                    spacing: 9
+                    NetworkModule {}
+                    BluetoothModule {}
+                    AudioModule {}
+                }
+
+                Capsule {
+                    Layout.alignment: Qt.AlignVCenter
+                    interactive: true
+                    spacing: 9
+                    ThemeIndicator {}
+                    Clock {}
+                }
             }
         }
     }

@@ -88,12 +88,4 @@ RowLayout {
         }
     }
 
-    // Separador só aparece quando há algo na bandeja.
-    Rectangle {
-        visible: SystemTray.items && SystemTray.items.values.length > 0
-        Layout.alignment: Qt.AlignVCenter
-        implicitWidth: 1
-        implicitHeight: 14
-        color: Theme.alpha(Theme.border, 0.8)
-    }
 }

@@ -8,8 +8,8 @@
 
 exec nwg-dock-hyprland \
     -d \
-    -i 40 \
+    -i 48 \
     -p bottom \
-    -mb 8 \
+    -mb 10 \
     -hd 100 \
     -c "qs ipc call apps toggle"

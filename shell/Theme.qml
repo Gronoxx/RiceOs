@@ -57,10 +57,10 @@ Singleton {
     // ── metrica compartilhada ────────────────────────────────────────────
     // Centralizado para a barra, os popups e as notificacoes concordarem
     // sobre raio, espacamento e fonte sem repetir numeros soltos.
-    readonly property int    barHeight:  34
+    readonly property int    barHeight:  40
     readonly property int    radius:     12
     readonly property int    radiusSm:   8
-    readonly property int    gap:        8
+    readonly property int    gap:        9
     readonly property int    padding:    10
     readonly property string fontFamily: "JetBrainsMono Nerd Font"
     readonly property int    fontSize:   12

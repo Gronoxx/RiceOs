@@ -19,8 +19,13 @@ hl.env("__GLX_VENDOR_LIBRARY_NAME",  "nvidia")
 hl.env("NVD_BACKEND",                "direct")
 
 hl.env("QT_QPA_PLATFORM",                      "wayland;xcb")
--- Sem isto, apps Qt fora do Plasma ignoram o tema e saem cinza.
-hl.env("QT_QPA_PLATFORMTHEME",                 "qt6ct")
+-- Apps Qt seguem o tema pelo plasma-integration, que le o kdeglobals — e o
+-- kdeglobals ja e' gerado pelo nosso motor (templates/kde-colors.tmpl).
+--
+-- Por que NAO qt6ct: apps KDE (Dolphin, Okular, Kate, Ark, Gwenview) sao a
+-- maioria do que ele usa, e com qt6ct eles saem com tema CLARO no meio de um
+-- ambiente escuro. Verificado numa sessao aninhada.
+hl.env("QT_QPA_PLATFORMTHEME",                 "kde")
 -- Deixamos os apps Qt desenharem a propria barra de titulo: com janelas
 -- flutuantes, e' de onde vem o botao de fechar que se acha com o mouse.
 -- hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION",  "1")
@@ -29,7 +34,9 @@ hl.env("GDK_BACKEND",                          "wayland,x11")
 hl.env("MOZ_ENABLE_WAYLAND",                   "1")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT",         "auto")
 hl.env("SDL_VIDEODRIVER",                      "wayland")
+hl.env("XCURSOR_THEME",                        "WhiteSur-cursors")
 hl.env("XCURSOR_SIZE",                         "24")
+hl.env("HYPRCURSOR_THEME",                     "WhiteSur-cursors")
 hl.env("HYPRCURSOR_SIZE",                      "24")
 
 -- ═══════════════════════════════════════════════════════ programas
