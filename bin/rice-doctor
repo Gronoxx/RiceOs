@@ -145,7 +145,7 @@ if systemctl is-active ollama >/dev/null 2>&1; then
     # VRAM baixa nao e' problema quando o modelo ESTA carregado — e' o
     # objetivo. So' avisa se estiver apertada com a GPU ociosa, que e' o caso
     # em que o modelo nao caberia ao ser chamado.
-    loaded=$(ollama ps 2>/dev/null | tail -n +2 | grep -c . || echo 0)
+    loaded=$(ollama ps 2>/dev/null | tail -n +2 | grep -c . 2>/dev/null); loaded=${loaded:-0}
     if [ "$loaded" -gt 0 ]; then
         where=$(ollama ps 2>/dev/null | tail -n +2 | awk '{print $(NF-2)}' | head -1)
         pass "modelo carregado" "$(ollama ps 2>/dev/null | tail -n +2 | awk '{print $1}' | head -1) · ${where:-GPU}"
