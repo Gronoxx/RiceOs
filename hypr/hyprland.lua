@@ -21,7 +21,9 @@ hl.env("NVD_BACKEND",                "direct")
 hl.env("QT_QPA_PLATFORM",                      "wayland;xcb")
 -- Sem isto, apps Qt fora do Plasma ignoram o tema e saem cinza.
 hl.env("QT_QPA_PLATFORMTHEME",                 "qt6ct")
-hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION",  "1")
+-- Deixamos os apps Qt desenharem a propria barra de titulo: com janelas
+-- flutuantes, e' de onde vem o botao de fechar que se acha com o mouse.
+-- hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION",  "1")
 hl.env("QT_AUTO_SCREEN_SCALE_FACTOR",          "1")
 hl.env("GDK_BACKEND",                          "wayland,x11")
 hl.env("MOZ_ENABLE_WAYLAND",                   "1")
@@ -159,8 +161,16 @@ hl.bind(mod .. " + F",          hl.dsp.window.fullscreen())
 -- para quem ja conhece Hyprland. Super+R continua funcionando.
 hl.bind(mod .. " + Space",         hl.dsp.exec_cmd("qs ipc call apps toggle"))
 hl.bind(mod .. " + SHIFT + Space", hl.dsp.window.float({ action = "toggle" }))
+
+-- Alt+Tab: trocar de janela como em qualquer sistema, sem saber workspace.
+hl.bind("ALT + Tab",         hl.dsp.window.cycle_next())
+hl.bind("ALT + SHIFT + Tab", hl.dsp.window.cycle_next({ reverse = true }))
+
+-- Super+S organiza TODAS as janelas desta area em grade (entra em tiling).
+-- Super+Shift+S devolve todas ao modo solto.
+hl.bind(mod .. " + S",         hl.dsp.exec_cmd(home .. "/.rice/bin/rice-tile grid"))
+hl.bind(mod .. " + SHIFT + S", hl.dsp.exec_cmd(home .. "/.rice/bin/rice-tile float"))
 hl.bind(mod .. " + P",          hl.dsp.window.pseudo())
-hl.bind(mod .. " + S",          hl.dsp.layout("togglesplit"))
 hl.bind(mod .. " + L",          hl.dsp.exec_cmd("hyprlock"))
 hl.bind(mod .. " + SHIFT + Q",  hl.dsp.exit())
 
@@ -180,6 +190,10 @@ hl.bind(mod .. " + H",     hl.dsp.exec_cmd("qs ipc call help toggle"),
 -- Menu de energia: bloquear, suspender, sair, reiniciar, desligar.
 hl.bind(mod .. " + X", hl.dsp.exec_cmd("qs ipc call power toggle"),
         { description = "menu de energia" })
+
+-- Configuracoes: tema clicavel e atalho para as ferramentas do sistema.
+hl.bind(mod .. " + comma", hl.dsp.exec_cmd("qs ipc call settings toggle"),
+        { description = "configuracoes" })
 
 -- ambiente autoral
 hl.bind(mod .. " + T",          hl.dsp.exec_cmd(home .. "/.rice/bin/rice next"))
@@ -258,6 +272,34 @@ hl.window_rule({
     match = { class = "^hyprland-donate-screen$" },
     workspace = "special:silent",
     no_focus = true,
+})
+
+-- ═══════════════════════════════════════════════════════ modelo de janela
+-- FLUTUANTE POR PADRAO. As janelas abrem soltas, como no Plasma ou no
+-- Windows: voce arrasta, redimensiona e sobrepoe com o mouse, sem precisar
+-- entender tiling para usar o computador.
+--
+-- O tiling nao sumiu: Super+S organiza o espaco de trabalho inteiro em grade,
+-- e Super+Shift+Espaco solta uma janela especifica. E' o Plasma com os
+-- superpoderes disponiveis, nao obrigatorios.
+hl.window_rule({
+    name  = "float-by-default",
+    match = { class = ".*" },
+    float = true,
+})
+
+-- Tamanho e posicao de partida: 68% da tela, centralizado. Sem isto cada app
+-- abre no tamanho que ele acha bom, e alguns abrem minusculos.
+hl.window_rule({
+    name  = "float-sane-size",
+    match = { class = ".*", float = true },
+    size  = "68% 72%",
+})
+
+hl.window_rule({
+    name  = "float-centered",
+    match = { class = ".*", float = true },
+    center = true,
 })
 
 hl.window_rule({

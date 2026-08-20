@@ -31,4 +31,6 @@ ShellRoot {
     PowerMenu {}
 
     AppMenu {}
+
+    SettingsPanel {}
 }

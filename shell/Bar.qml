@@ -76,9 +76,11 @@ PanelWindow {
             Item { Layout.fillWidth: true; Layout.preferredWidth: 1 }
 
             // ── centro ──────────────────────────────────────────────────
-            ActiveWindow {
+            // Com janelas flutuantes, saber o titulo da ativa importa menos
+            // que ver TUDO que esta aberto e poder clicar.
+            TaskBar {
                 Layout.alignment: Qt.AlignVCenter
-                Layout.maximumWidth: bar.width * 0.34
+                Layout.maximumWidth: bar.width * 0.46
             }
 
             Item { Layout.fillWidth: true; Layout.preferredWidth: 1 }
@@ -88,6 +90,7 @@ PanelWindow {
                 Layout.alignment: Qt.AlignVCenter
                 spacing: Theme.gap + 2
 
+                TrayModule {}
                 MediaModule {}
                 SysMon {}
                 NetworkModule {}

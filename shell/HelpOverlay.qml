@@ -45,40 +45,39 @@ Scope {
             keys: [
                 ["Super + Espaço",    "MENU DE APLICATIVOS (clicável)"],
                 ["Super + Enter",     "abrir o terminal"],
-                ["Super + R",         "procurar e abrir programas"],
+                ["Alt + Tab",         "trocar de janela"],
                 ["Super + Q",         "fechar a janela atual"],
                 ["Super + Esc",       "VOLTAR para a sessao do Plasma"],
-                ["Super + X",         "menu de energia (desligar, etc)"],
-                ["Super + Shift + Q", "encerrar o Hyprland"],
             ]
         },
         {
             title: "o ambiente",
             keys: [
-                ["Super + T",         "proximo tema (muda tudo junto)"],
-                ["Super + Shift + T", "tema anterior"],
+                ["Super + ,",         "configurações (tema, monitor, som)"],
+                ["Super + X",         "menu de energia"],
+                ["Super + T",         "próximo tema"],
                 ["Super + A",         "Jarvis — perguntar por texto"],
                 ["Super + V",         "Jarvis — segure e fale"],
-                ["Super + C",         "historico de copiar/colar"],
             ]
         },
         {
             title: "janelas",
             keys: [
-                ["Super + H J K L",   "mover o foco entre janelas"],
-                ["Super + Shift + HJKL", "reposicionar a janela"],
+                ["arraste com o mouse", "mover — elas são soltas por padrão"],
+                ["Super + S",         "organizar todas em grade"],
+                ["Super + Shift + S", "soltar todas de novo"],
                 ["Super + F",         "tela cheia"],
-                ["Super + Espaco",    "soltar a janela do layout"],
-                ["Super + 1 a 0",     "trocar de area de trabalho"],
+                ["Super + 1 a 0",     "trocar de área de trabalho"],
             ]
         },
         {
             title: "outros",
             keys: [
                 ["Super + E",         "gerenciador de arquivos"],
+                ["Super + C",         "histórico de copiar/colar"],
                 ["Super + L",         "bloquear a tela"],
-                ["Print",             "recortar um pedaco da tela"],
-                ["Super + barra",     "abrir esta ajuda de novo"],
+                ["Print",             "recortar um pedaço da tela"],
+                ["Super + H",         "abrir esta ajuda de novo"],
             ]
         },
     ]

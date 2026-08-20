@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Alterna o espaço de trabalho atual entre grade (tiling) e solto (flutuante).
+#
+# As janelas são flutuantes por padrão neste ambiente — é o que torna o
+# sistema navegável para quem vem de um desktop tradicional. Este script é a
+# ponte para o tiling quando ele ajuda: organizar quatro terminais, ou colocar
+# um paper ao lado do editor sem arrastar nada.
+#
+#   rice-tile grid    organiza tudo desta área em grade
+#   rice-tile float   devolve tudo ao modo solto
+#   rice-tile toggle  alterna conforme o estado da janela em foco
+
+set -euo pipefail
+
+# Quando chamado por atalho, a variável de instância pode não estar no
+# ambiente; descobrimos pelo runtime dir.
+if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hypr"
+    inst=$(find "$runtime" -maxdepth 1 -mindepth 1 -type d -printf '%T@ %f\n' 2>/dev/null \
+           | sort -rn | head -1 | cut -d' ' -f2)
+    [ -n "$inst" ] || { echo "hyprland não está rodando" >&2; exit 1; }
+    export HYPRLAND_INSTANCE_SIGNATURE="$inst"
+fi
+
+action="${1:-toggle}"
+
+workspace=$(hyprctl activeworkspace -j | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+
+if [ "$action" = "toggle" ]; then
+    floating=$(hyprctl activewindow -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("floating", False))')
+    [ "$floating" = "True" ] && action=grid || action=float
+fi
+
+# Lista os endereços das janelas desta área que estão no estado errado.
+targets=$(hyprctl clients -j | python3 - "$workspace" "$action" <<'PY'
+import json, sys
+ws, action = int(sys.argv[1]), sys.argv[2]
+want_float = (action == "float")
+for c in json.load(sys.stdin):
+    if c.get("workspace", {}).get("id") != ws:
+        continue
+    if c.get("floating") != want_float:
+        print(c["address"])
+PY
+)
+
+count=0
+for addr in $targets; do
+    hyprctl dispatch togglefloating "address:$addr" >/dev/null 2>&1 && count=$((count + 1))
+done
+
+case "$action" in
+    grid)  msg="$count janela(s) organizadas em grade" ;;
+    float) msg="$count janela(s) soltas" ;;
+esac
+
+notify-send -a rice -t 1800 "Janelas" "$msg" 2>/dev/null || echo "$msg"
