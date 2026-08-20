@@ -201,8 +201,13 @@ Scope {
 
                                 Image {
                                     Layout.alignment: Qt.AlignHCenter
+                                    // Quickshell.iconPath resolve o nome do
+                                    // icone contra o tema ativo (Papirus) e
+                                    // devolve caminho de arquivo; o provider
+                                    // image://icon nao existe nesta versao.
                                     source: cell.modelData.icon
-                                            ? "image://icon/" + cell.modelData.icon : ""
+                                            ? Quickshell.iconPath(cell.modelData.icon, true)
+                                            : ""
                                     sourceSize.width: 44
                                     sourceSize.height: 44
                                     width: 44
