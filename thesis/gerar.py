@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""
+Gera ~/.config/rice/thesis.json a partir do vault.
+
+Consumido pelo módulo de barra e pela ferramenta do Jarvis — os dois leem este
+arquivo, ninguém reimplementa o parser.
+
+Rodado por timer do systemd (30 min + no login), no mesmo idioma de
+rice-schedule / rice-rotate, e desligável do mesmo jeito.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import tomllib
+from datetime import date, datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import vault  # noqa: E402
+
+OUTPUT = Path.home() / ".config" / "rice" / "thesis.json"
+DEADLINES = Path(__file__).parent / "prazos.toml"
+
+
+def load_deadlines() -> list[dict]:
+    """Prazos fixos, com dias restantes calculados agora."""
+    if not DEADLINES.is_file():
+        return []
+
+    try:
+        with DEADLINES.open("rb") as fh:
+            data = tomllib.load(fh)
+    except (OSError, tomllib.TOMLDecodeError):
+        return []
+
+    today = date.today()
+    out = []
+    for item in data.get("prazo", []):
+        raw = str(item.get("data", ""))
+        try:
+            # aceita "2026-11-01" e "2026-11-29T23:39:00-12:00"
+            when = datetime.fromisoformat(raw).date()
+        except ValueError:
+            continue
+        out.append({
+            "sigla": item.get("sigla", "?"),
+            "titulo": item.get("titulo", ""),
+            "data": when.isoformat(),
+            "dias": (when - today).days,
+        })
+
+    out.sort(key=lambda d: d["dias"])
+    return out
+
+
+def build() -> dict:
+    state = vault.load()
+    deadlines = load_deadlines()
+
+    opened = state.open_decisions
+
+    # Contagem por prioridade — o que é CRITICAL e está aberto há meses é o
+    # que merece aparecer primeiro em qualquer lugar.
+    by_priority: dict[str, int] = {}
+    for d in opened:
+        key = d.priority or "SEM"
+        by_priority[key] = by_priority.get(key, 0) + 1
+
+    # Itens vencidos: prazos fixos já passados + CM-D com deadline vencido.
+    overdue = [
+        {"id": d["sigla"], "dias": d["dias"], "titulo": d["titulo"]}
+        for d in deadlines if d["dias"] < 0
+    ]
+    overdue += [
+        {"id": m["id"], "dias": m["days"], "titulo": m["title"]}
+        for m in state.mobility
+        if m.get("days") is not None and m["days"] < 0
+    ]
+    overdue.sort(key=lambda x: x["dias"])
+
+    nearest = deadlines[0] if deadlines else None
+
+    return {
+        "gerado_em": datetime.now().isoformat(timespec="seconds"),
+        "ok": not state.errors,
+        "erros": state.errors,
+
+        "decisoes": {
+            # None em vez de 0 quando o parse falhou: um contador zerado por
+            # regex quebrado parece boa notícia, e é o oposto.
+            "abertas": len(opened) if state.decisions else None,
+            "fechadas": (len(state.decisions) - len(opened)) if state.decisions else None,
+            "idade_dias": state.decisions_age_days,
+            "por_prioridade": by_priority or None,
+            "criticas_abertas": by_priority.get("CRITICAL"),
+        },
+
+        "candidaturas": {
+            "abertas": state.applications_open,
+            "enviadas": state.applications_done,
+            "idade_dias": state.applications_age_days,
+        },
+
+        "prazos": deadlines,
+        "proximo_prazo": nearest,
+        "vencidos": overdue,
+        "mobilidade": state.mobility,
+
+        "sessao": {
+            "ultima": state.last_session,
+            "idade_dias": state.last_session_age_days,
+        },
+    }
+
+
+def main() -> int:
+    payload = build()
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+
+    # Escrita atômica: o módulo de barra observa este arquivo e não pode ler
+    # um JSON pela metade.
+    tmp = OUTPUT.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+    tmp.replace(OUTPUT)
+
+    if "--quiet" not in sys.argv:
+        d = payload["decisoes"]
+        print(f"{OUTPUT}: {d['abertas']}⬜ · {d['idade_dias']}d"
+              f" · {len(payload['vencidos'])} vencido(s)")
+        for err in payload["erros"]:
+            print(f"  aviso: {err}", file=sys.stderr)
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

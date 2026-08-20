@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Sobe o dock com os argumentos certos.
+#
+# Existe como script porque passar `-c 'qs ipc call apps toggle'` direto no
+# hl.exec_cmd() do Hyprland envolve aspas aninhadas, e o parser do compositor
+# as trata de forma própria — o comando falhava em silêncio e levava junto o
+# resto da sequência de inicialização.
+
+exec nwg-dock-hyprland \
+    -d \
+    -i 40 \
+    -p bottom \
+    -mb 8 \
+    -hd 100 \
+    -c "qs ipc call apps toggle"

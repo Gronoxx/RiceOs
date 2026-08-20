@@ -55,6 +55,8 @@ alias lg  'lazygit'
 
 # ---------------------------------------------------------------- ambiente
 alias t     'rice'
+alias tp    'tese pendencias'
+alias tr    'tese retomar'
 alias tn    'rice next'
 alias reload 'exec fish'
 

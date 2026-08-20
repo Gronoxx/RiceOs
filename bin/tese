@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# tese — ferramentas do vault da tese. Mesmo idioma do `rice`.
+set -euo pipefail
+exec python3 "$HOME/.rice/thesis/cli.py" "$@"

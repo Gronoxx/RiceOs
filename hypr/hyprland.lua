@@ -195,6 +195,11 @@ hl.bind(mod .. " + X", hl.dsp.exec_cmd("qs ipc call power toggle"),
 hl.bind(mod .. " + comma", hl.dsp.exec_cmd("qs ipc call settings toggle"),
         { description = "configuracoes" })
 
+-- Tese: pendencias num terminal. Super+P de "pendencias" — Super+T ja e'
+-- "proximo tema", e trocar quebraria a unica tecla ja exercitada.
+hl.bind(mod .. " + P", hl.dsp.exec_cmd("ghostty -e sh -c 'tese pendencias; read'"),
+        { description = "pendencias da tese" })
+
 -- ambiente autoral
 hl.bind(mod .. " + T",          hl.dsp.exec_cmd(home .. "/.rice/bin/rice next"))
 hl.bind(mod .. " + SHIFT + T",  hl.dsp.exec_cmd(home .. "/.rice/bin/rice prev"))
@@ -391,8 +396,7 @@ hl.on("hyprland.start", function()
     --
     -- -d  aparece ao encostar o mouse na base da tela, some depois
     -- -c  o botao de menu abre NOSSO menu de aplicativos, ja tematizado
-    hl.exec_cmd("nwg-dock-hyprland -d -i 40 -p bottom -mb 8 -hd 100 "
-                .. "-c 'qs ipc call apps toggle'")
+    hl.exec_cmd(home .. "/.rice/bin/rice-dock")
 
     hl.exec_cmd("ghostty")
 end)

@@ -1,38 +1,38 @@
-/* GERADO POR `rice` — nao edite a mao. Fonte: ~/.rice/themes/sukuna.toml
+/* GERADO POR `rice` — nao edite a mao. Fonte: ~/.rice/themes/gojo.toml
  *
  * Importado por userChrome.css. O `rice-setup-zen` copia os dois para o
  * perfil do Zen; a partir dai o navegador troca de cor junto com o resto.
  */
 
 :root {
-  --rice-bg:           #120608;
-  --rice-bg-alt:       #0B0405;
-  --rice-surface:      #1E0C0F;
-  --rice-surface-alt:  #2B1216;
-  --rice-overlay:      #451C22;
-  --rice-fg:           #F0DCDC;
-  --rice-fg-dim:       #C9A5A5;
-  --rice-fg-faint:     #7A5555;
-  --rice-accent:       #E63946;
-  --rice-accent2:      #F77F00;
-  --rice-accent3:      #FFB4A2;
-  --rice-border:       #351216;
-  --rice-error:        #FF4D4D;
-  --rice-warning:      #F9C74F;
-  --rice-success:      #90BE6D;
+  --rice-bg:           #0A0E1A;
+  --rice-bg-alt:       #060A14;
+  --rice-surface:      #131B2E;
+  --rice-surface-alt:  #1C2740;
+  --rice-overlay:      #2A3A5C;
+  --rice-fg:           #DCE6FF;
+  --rice-fg-dim:       #A8BAE0;
+  --rice-fg-faint:     #5D6E94;
+  --rice-accent:       #4C7DFF;
+  --rice-accent2:      #A78BFA;
+  --rice-accent3:      #E0E7FF;
+  --rice-border:       #1E2B47;
+  --rice-error:        #F87171;
+  --rice-warning:      #FCD34D;
+  --rice-success:      #6EE7B7;
 
   /* Variaveis que o proprio Zen/Firefox consulta. */
-  --zen-primary-color:     #E63946;
-  --zen-colors-primary:    #1E0C0F;
-  --zen-colors-secondary:  #2B1216;
-  --zen-colors-tertiary:   #120608;
-  --zen-colors-border:     #351216;
+  --zen-primary-color:     #4C7DFF;
+  --zen-colors-primary:    #131B2E;
+  --zen-colors-secondary:  #1C2740;
+  --zen-colors-tertiary:   #0A0E1A;
+  --zen-colors-border:     #1E2B47;
 
-  --toolbar-bgcolor:       #120608 !important;
-  --toolbar-color:         #F0DCDC !important;
-  --lwt-accent-color:      #120608 !important;
-  --lwt-text-color:        #F0DCDC !important;
-  --arrowpanel-background: #1E0C0F !important;
-  --arrowpanel-color:      #F0DCDC !important;
-  --arrowpanel-border-color: #351216 !important;
+  --toolbar-bgcolor:       #0A0E1A !important;
+  --toolbar-color:         #DCE6FF !important;
+  --lwt-accent-color:      #0A0E1A !important;
+  --lwt-text-color:        #DCE6FF !important;
+  --arrowpanel-background: #131B2E !important;
+  --arrowpanel-color:      #DCE6FF !important;
+  --arrowpanel-border-color: #1E2B47 !important;
 }

@@ -118,6 +118,20 @@ TOOL_SCHEMAS = [
     {
         "type": "function",
         "function": {
+            "name": "tese_pendencias",
+            "description": (
+                "Estado do projeto de tese do Gustavo: quantas decisoes estao "
+                "abertas, ha quanto tempo o registro esta parado, prazos de "
+                "candidatura que se aproximam e itens que ja venceram. Use "
+                "sempre que ele perguntar sobre a tese, sobre prazos, sobre o "
+                "que esta pendente ou sobre onde ele parou."
+            ),
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "current_theme",
             "description": "Qual tema visual esta ativo no ambiente.",
             "parameters": {"type": "object", "properties": {}},
@@ -355,6 +369,8 @@ def _describe(name: str, args: dict) -> str:
         return f"pesquisando '{args.get('query', '')}'…"
     if name == "system_status":
         return "consultando o sistema…"
+    if name == "tese_pendencias":
+        return "conferindo o estado da tese…"
     if name == "current_theme":
         return "conferindo o tema…"
     if name == "media_control":

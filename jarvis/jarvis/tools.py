@@ -212,6 +212,65 @@ def search_web(query: str, limit: int = 5) -> str:
     return "\n".join(lines)
 
 
+def tese_pendencias() -> str:
+    """
+    Estado do vault da tese: decisoes abertas, prazos e o que venceu.
+
+    Le o mesmo ~/.config/rice/thesis.json que a barra usa — o parser vive em
+    ~/.rice/thesis/vault.py e nao e' reimplementado aqui. Se o arquivo nao
+    existir ou estiver velho, diz isso em vez de inventar numero.
+    """
+    path = Path.home() / ".config" / "rice" / "thesis.json"
+    if not path.is_file():
+        return ("o estado da tese ainda nao foi gerado. "
+                "rode: ~/.rice/thesis/gerar.py")
+
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        return f"nao consegui ler o estado da tese: {exc}"
+
+    linhas = []
+    dec = data.get("decisoes", {})
+    if dec.get("abertas") is None:
+        linhas.append("decisoes: nao foi possivel contar (formato mudou?)")
+    else:
+        parte = f"{dec['abertas']} decisoes abertas"
+        if dec.get("criticas_abertas"):
+            parte += f", {dec['criticas_abertas']} CRITICAL"
+        if dec.get("idade_dias") is not None:
+            parte += f"; o registro esta parado ha {dec['idade_dias']} dias"
+        linhas.append(parte)
+
+    cand = data.get("candidaturas", {})
+    if cand.get("abertas") is not None:
+        linhas.append(f"candidaturas: {cand['abertas']} em aberto, "
+                      f"{cand.get('enviadas', 0)} enviada(s)"
+                      + (f", paradas ha {cand['idade_dias']} dias"
+                         if cand.get("idade_dias") is not None else ""))
+
+    vencidos = data.get("vencidos") or []
+    if vencidos:
+        linhas.append("VENCIDOS:")
+        for v in vencidos[:5]:
+            linhas.append(f"  {v['id']}: {v['dias']} dias — {v['titulo'][:70]}")
+
+    prox = data.get("proximo_prazo")
+    if prox:
+        linhas.append(f"proximo prazo: {prox['sigla']} em {prox['dias']} dias "
+                      f"({prox['data']}) — {prox['titulo'][:70]}")
+
+    sess = data.get("sessao", {})
+    if sess.get("ultima"):
+        linhas.append(f"ultima sessao de trabalho: {sess['ultima']} "
+                      f"({sess.get('idade_dias')} dias atras)")
+
+    if data.get("erros"):
+        linhas.append("avisos do gerador: " + "; ".join(data["erros"][:3]))
+
+    return "\n".join(linhas)
+
+
 # ── escrita (so' apos confirmacao) ───────────────────────────────────────
 
 def create_dir(path: str) -> tuple[str, list[tuple[str, str]]]:
@@ -293,6 +352,7 @@ READERS = {
     "disk_usage": disk_usage,
     "media_control": media_control,
     "current_theme": current_theme,
+    "tese_pendencias": tese_pendencias,
 }
 
 WRITERS = {

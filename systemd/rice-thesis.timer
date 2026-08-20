@@ -1,0 +1,13 @@
+[Unit]
+Description=Estado do vault da tese, a cada 30 min
+
+[Timer]
+# No login e a cada meia hora. O alarme so' serve se estiver atualizado quando
+# voce olha para a barra.
+OnStartupSec=1min
+OnUnitActiveSec=30min
+AccuracySec=1min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

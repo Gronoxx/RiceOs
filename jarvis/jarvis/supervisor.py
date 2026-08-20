@@ -160,6 +160,7 @@ def check_write(raw: str | Path) -> Path:
 READ_ONLY_TOOLS = {
     "find_files", "read_file", "list_dir", "search_web", "fetch_page",
     "system_status", "disk_usage", "media_control", "current_theme",
+    "tese_pendencias",
 }
 
 WRITE_TOOLS = {

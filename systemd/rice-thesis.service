@@ -1,0 +1,7 @@
+[Unit]
+Description=Regenera o estado do vault da tese (thesis.json)
+Documentation=file:%h/.rice/README.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.rice/thesis/gerar.py --quiet
