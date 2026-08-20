@@ -1,0 +1,1070 @@
+<title>Arquitetura do ~/.rice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,600;1,6..72,400&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
+
+<style>
+  :root {
+    /* Grounds com viés azul — nunca cinza neutro. */
+    --ground:      #FBFBFD;
+    --surface:     #F2F3F8;
+    --surface-alt: #E8EAF2;
+    --ink:         #16171F;
+    --ink-dim:     #4A4E60;
+    --ink-faint:   #7C8196;
+    --rule:        #DDE0EA;
+
+    /* O par de acento é a assinatura do próprio sistema: o gradiente 45°
+       que o Hyprland usa na borda da janela ativa. */
+    --accent:      #4463C4;
+    --accent-2:    #7B55C0;
+    --accent-soft: #EAEEFB;
+
+    --ok:      #2F7D5B;
+    --warn:    #9A6A15;
+    --danger:  #A93B48;
+
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    --serif: "Newsreader", Georgia, serif;
+
+    --measure: 68ch;
+    --pad: clamp(1.25rem, 4vw, 3.5rem);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground:      #14151E;
+      --surface:     #1C1E2A;
+      --surface-alt: #252838;
+      --ink:         #E4E7F2;
+      --ink-dim:     #A8AEC4;
+      --ink-faint:   #6E7490;
+      --rule:        #2B2E3E;
+      --accent:      #8AA5F5;
+      --accent-2:    #B18CF0;
+      --accent-soft: #202542;
+      --ok:      #6FD3A2;
+      --warn:    #E0B054;
+      --danger:  #F08592;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --ground:      #14151E;
+    --surface:     #1C1E2A;
+    --surface-alt: #252838;
+    --ink:         #E4E7F2;
+    --ink-dim:     #A8AEC4;
+    --ink-faint:   #6E7490;
+    --rule:        #2B2E3E;
+    --accent:      #8AA5F5;
+    --accent-2:    #B18CF0;
+    --accent-soft: #202542;
+    --ok:      #6FD3A2;
+    --warn:    #E0B054;
+    --danger:  #F08592;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 var(--pad);
+  }
+
+  @media (min-width: 1000px) {
+    .shell {
+      grid-template-columns: 210px minmax(0, 1fr);
+      gap: 3.5rem;
+      align-items: start;
+    }
+  }
+
+  /* ── índice lateral ───────────────────────────────────────── */
+  nav {
+    display: none;
+    position: sticky;
+    top: 0;
+    padding: 3.5rem 0 2rem;
+    max-height: 100vh;
+    overflow-y: auto;
+  }
+  @media (min-width: 1000px) { nav { display: block; } }
+
+  nav .eyebrow {
+    font-family: var(--mono);
+    font-size: .68rem;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin-bottom: 1rem;
+  }
+  nav ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .1rem; }
+  nav a {
+    display: flex;
+    gap: .6rem;
+    padding: .3rem 0;
+    color: var(--ink-dim);
+    text-decoration: none;
+    font-size: .86rem;
+    border-left: 2px solid transparent;
+    padding-left: .7rem;
+    margin-left: -.7rem;
+    transition: color .15s, border-color .15s;
+  }
+  nav a:hover, nav a:focus-visible { color: var(--accent); border-left-color: var(--accent); }
+  nav a .n { font-family: var(--mono); font-size: .74rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+
+  main { padding: 3.5rem 0 6rem; min-width: 0; }
+
+  /* ── cabeçalho ────────────────────────────────────────────── */
+  header { margin-bottom: 4rem; }
+
+  .sig {
+    height: 3px;
+    width: 132px;
+    background: linear-gradient(45deg, var(--accent), var(--accent-2));
+    border-radius: 2px;
+    margin-bottom: 1.6rem;
+  }
+
+  h1 {
+    font-family: var(--serif);
+    font-size: clamp(2.3rem, 6vw, 3.6rem);
+    font-weight: 600;
+    line-height: 1.08;
+    letter-spacing: -.02em;
+    margin: 0 0 1rem;
+    text-wrap: balance;
+  }
+
+  .lede {
+    font-family: var(--serif);
+    font-size: clamp(1.08rem, 2.2vw, 1.32rem);
+    line-height: 1.55;
+    color: var(--ink-dim);
+    max-width: var(--measure);
+    margin: 0 0 2rem;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1.6rem;
+    font-family: var(--mono);
+    font-size: .76rem;
+    color: var(--ink-faint);
+    border-top: 1px solid var(--rule);
+    padding-top: 1.1rem;
+  }
+  .meta b { color: var(--ink-dim); font-weight: 500; }
+
+  /* ── seções ───────────────────────────────────────────────── */
+  section { margin-bottom: 4.5rem; scroll-margin-top: 2rem; }
+
+  h2 {
+    font-family: var(--serif);
+    font-size: clamp(1.55rem, 3.4vw, 2.1rem);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -.015em;
+    margin: 0 0 .5rem;
+    display: flex;
+    align-items: baseline;
+    gap: .85rem;
+    text-wrap: balance;
+  }
+  h2 .n {
+    font-family: var(--mono);
+    font-size: .8rem;
+    font-weight: 500;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+
+  h3 {
+    font-family: var(--sans);
+    font-size: 1.02rem;
+    font-weight: 600;
+    letter-spacing: -.005em;
+    margin: 2.4rem 0 .6rem;
+  }
+
+  p { max-width: var(--measure); margin: 0 0 1.1rem; }
+  section > p:first-of-type { margin-top: 1.2rem; }
+
+  a { color: var(--accent); }
+
+  strong { font-weight: 600; color: var(--ink); }
+
+  code {
+    font-family: var(--mono);
+    font-size: .86em;
+    background: var(--surface-alt);
+    padding: .12em .38em;
+    border-radius: 4px;
+  }
+
+  pre {
+    font-family: var(--mono);
+    font-size: .8rem;
+    line-height: 1.6;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 1.05rem 1.15rem;
+    overflow-x: auto;
+    margin: 1.2rem 0;
+  }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  pre .c { color: var(--ink-faint); }
+  pre .k { color: var(--accent); }
+  pre .s { color: var(--accent-2); }
+
+  ul, ol { max-width: var(--measure); padding-left: 1.25rem; margin: 0 0 1.1rem; }
+  li { margin-bottom: .4rem; }
+  li::marker { color: var(--ink-faint); }
+
+  /* ── tabelas ──────────────────────────────────────────────── */
+  .tw { overflow-x: auto; margin: 1.3rem 0; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  th, td {
+    text-align: left;
+    padding: .58rem .8rem .58rem 0;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+  th {
+    font-family: var(--mono);
+    font-size: .68rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    font-weight: 500;
+    border-bottom-color: var(--ink-faint);
+  }
+  td code { white-space: nowrap; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ── diagrama de fluxo ────────────────────────────────────── */
+  .flow {
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 1.6rem 1.3rem;
+    background: var(--surface);
+    margin: 1.6rem 0;
+    overflow-x: auto;
+  }
+  .flow-row { display: flex; align-items: stretch; gap: .7rem; min-width: max-content; }
+  .node {
+    border: 1px solid var(--rule);
+    background: var(--ground);
+    border-radius: 7px;
+    padding: .6rem .85rem;
+    font-family: var(--mono);
+    font-size: .74rem;
+    line-height: 1.45;
+    min-width: 116px;
+  }
+  .node .t { color: var(--ink); font-weight: 500; display: block; }
+  .node .d { color: var(--ink-faint); font-size: .92em; }
+  .node.src { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  .node.out { border-color: var(--accent-2); }
+  .arrow {
+    display: flex; align-items: center;
+    color: var(--ink-faint);
+    font-family: var(--mono);
+    font-size: .9rem;
+    flex-shrink: 0;
+  }
+  .stack { display: flex; flex-direction: column; gap: .35rem; }
+
+  /* ── caixas ───────────────────────────────────────────────── */
+  .note {
+    border-left: 2px solid var(--accent);
+    background: var(--accent-soft);
+    padding: .9rem 1.1rem;
+    border-radius: 0 7px 7px 0;
+    margin: 1.3rem 0;
+    max-width: var(--measure);
+  }
+  .note p:last-child { margin-bottom: 0; }
+  .note .lbl {
+    font-family: var(--mono);
+    font-size: .66rem;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    display: block;
+    margin-bottom: .35rem;
+  }
+  .note.warn { border-left-color: var(--warn); background: color-mix(in srgb, var(--warn) 9%, transparent); }
+  .note.warn .lbl { color: var(--warn); }
+
+  /* ── receitas ─────────────────────────────────────────────── */
+  .recipe {
+    border: 1px solid var(--rule);
+    border-radius: 9px;
+    padding: 1.2rem 1.3rem;
+    margin: 1.3rem 0;
+    background: var(--surface);
+  }
+  .recipe h4 {
+    font-family: var(--sans);
+    font-size: .96rem;
+    font-weight: 600;
+    margin: 0 0 .3rem;
+    display: flex;
+    align-items: baseline;
+    gap: .6rem;
+  }
+  .recipe h4 .tag {
+    font-family: var(--mono);
+    font-size: .64rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--ground);
+    background: var(--accent);
+    padding: .16em .5em;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+  .recipe p { font-size: .92rem; margin-bottom: .8rem; }
+  .recipe pre { margin-bottom: 0; background: var(--ground); }
+
+  /* ── estatísticas ─────────────────────────────────────────── */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+    border-radius: 9px;
+    overflow: hidden;
+    margin: 1.6rem 0;
+  }
+  .stat { background: var(--ground); padding: .95rem 1rem; }
+  .stat .v {
+    font-family: var(--mono);
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+  .stat .l {
+    font-size: .74rem;
+    color: var(--ink-faint);
+    margin-top: .2rem;
+  }
+
+  footer {
+    border-top: 1px solid var(--rule);
+    padding-top: 1.5rem;
+    color: var(--ink-faint);
+    font-size: .84rem;
+    max-width: var(--measure);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+
+<div class="shell">
+  <nav aria-label="Índice">
+    <div class="eyebrow">Seções</div>
+    <ol>
+      <li><a href="#s1"><span class="n">01</span> O que é</a></li>
+      <li><a href="#s2"><span class="n">02</span> Restrições</a></li>
+      <li><a href="#s3"><span class="n">03</span> Camadas</a></li>
+      <li><a href="#s4"><span class="n">04</span> Motor de temas</a></li>
+      <li><a href="#s5"><span class="n">05</span> Shell (QML)</a></li>
+      <li><a href="#s6"><span class="n">06</span> Shaders</a></li>
+      <li><a href="#s7"><span class="n">07</span> Jarvis</a></li>
+      <li><a href="#s8"><span class="n">08</span> Como estender</a></li>
+      <li><a href="#s9"><span class="n">09</span> Armadilhas</a></li>
+      <li><a href="#s10"><span class="n">10</span> Estado</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <header>
+      <div class="sig"></div>
+      <h1>Arquitetura do <code style="font-size:.82em;background:none;padding:0">~/.rice</code></h1>
+      <p class="lede">
+        Um ambiente de trabalho Linux montado peça a peça sobre o Hyprland, onde
+        um único arquivo de tema governa a aparência de doze programas diferentes
+        e um agente de IA local age sob supervisão. Este documento existe para
+        que outra pessoa — ou outro projeto — consiga alterar e estender o
+        sistema sem precisar reconstruir o raciocínio.
+      </p>
+      <div class="meta">
+        <span><b>Base</b> EndeavourOS · Arch</span>
+        <span><b>Compositor</b> Hyprland 0.56</span>
+        <span><b>Shell</b> Quickshell 0.3 (QML)</span>
+        <span><b>Repositório</b> <code>~/.rice</code></span>
+        <span><b>Revisão</b> 19 ago 2026</span>
+      </div>
+    </header>
+
+    <section id="s1">
+      <h2><span class="n">01</span> O que é</h2>
+      <p>
+        O <code>~/.rice</code> é um repositório Git que contém a configuração
+        completa de um ambiente gráfico autoral. Não é um <em>dotfiles</em> comum:
+        a maior parte do que está lá é <strong>código que gera configuração</strong>,
+        não configuração escrita à mão.
+      </p>
+      <p>
+        A ideia central é que aparência não deve ser mantida em doze lugares.
+        Existe uma fonte única — um arquivo de tema — e tudo o mais é derivado
+        dela por templates. Trocar de tema não significa editar arquivos; significa
+        rodar um comando que os reescreve todos e manda cada programa recarregar.
+      </p>
+
+      <div class="stats">
+        <div class="stat"><div class="v">10</div><div class="l">temas</div></div>
+        <div class="stat"><div class="v">11</div><div class="l">templates</div></div>
+        <div class="stat"><div class="v">10</div><div class="l">shaders GLSL</div></div>
+        <div class="stat"><div class="v">23</div><div class="l">arquivos QML</div></div>
+        <div class="stat"><div class="v">2.8k</div><div class="l">linhas QML</div></div>
+        <div class="stat"><div class="v">2.0k</div><div class="l">linhas Python</div></div>
+      </div>
+
+      <p>
+        O ambiente convive com o KDE Plasma, que permanece instalado como sessão
+        alternativa. Essa decisão é deliberada: o driver gráfico é proprietário e
+        uma atualização ruim pode deixar o Hyprland inutilizável. O Plasma é a
+        rede de segurança, e custa 181 MiB de disco.
+      </p>
+    </section>
+
+    <section id="s2">
+      <h2><span class="n">02</span> Restrições que moldam tudo</h2>
+      <p>
+        Boa parte das decisões abaixo só faz sentido à luz do hardware. Quem for
+        alterar o sistema precisa conhecê-las antes, porque várias escolhas que
+        parecem arbitrárias são consequência direta delas.
+      </p>
+
+      <div class="tw">
+        <table>
+          <thead>
+            <tr><th>Recurso</th><th>Situação</th><th>Consequência no projeto</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>GPU</strong></td>
+              <td class="num">GTX 1660 SUPER, 6 GB<br>NVIDIA 610, proprietário</td>
+              <td>O modelo de IA precisa caber em ~5 GB. O shader de fundo tem orçamento apertado e <strong>pausa em tela cheia</strong>. Wayland em NVIDIA exige <em>explicit sync</em>.</td>
+            </tr>
+            <tr>
+              <td><strong>Disco raiz</strong></td>
+              <td class="num">25 GB (partição pequena)</td>
+              <td>Nenhuma dependência pesada entra sem justificativa. Modelos de IA e cache de pacotes moram em <code>/home</code>, que fica noutro disco.</td>
+            </tr>
+            <tr>
+              <td><strong><code>/home</code></strong></td>
+              <td>Disco mecânico (HDD)</td>
+              <td>Latência alta em abrir pastas e carregar modelos. Migrá-lo para SSD é a maior melhoria de desempenho ainda pendente.</td>
+            </tr>
+            <tr>
+              <td><strong>Monitor</strong></td>
+              <td class="num">1920×1080 @ 120 Hz</td>
+              <td>As curvas de animação foram calibradas para 120 Hz; em 60 Hz pareceriam lentas.</td>
+            </tr>
+            <tr>
+              <td><strong>Teclado</strong></td>
+              <td>GMK67, tecla <code>Fn</code> quebrada</td>
+              <td>Nada pode depender de F1–F12. Daí existirem <code>rice-switch-session</code> e o atalho <code>Super+Esc</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="s3">
+      <h2><span class="n">03</span> As quatro camadas</h2>
+      <p>
+        O sistema se organiza em camadas que dependem umas das outras de baixo
+        para cima. Alterações numa camada inferior propagam; o contrário não.
+      </p>
+
+      <div class="tw">
+        <table>
+          <thead>
+            <tr><th>Camada</th><th>Peça</th><th>Responsabilidade</th><th>Onde mexer</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="num">4</td>
+              <td><strong>Agente</strong></td>
+              <td>Jarvis: responde, busca, age sob supervisão</td>
+              <td><code>jarvis/</code></td>
+            </tr>
+            <tr>
+              <td class="num">3</td>
+              <td><strong>Shell</strong></td>
+              <td>Barra, wallpaper, notificações, painéis, overlays</td>
+              <td><code>shell/</code> (QML)</td>
+            </tr>
+            <tr>
+              <td class="num">2</td>
+              <td><strong>Tema</strong></td>
+              <td>Uma paleta → todos os programas</td>
+              <td><code>themes/</code>, <code>templates/</code>, <code>hooks/</code></td>
+            </tr>
+            <tr>
+              <td class="num">1</td>
+              <td><strong>Compositor</strong></td>
+              <td>Janelas, entrada, animação, regras</td>
+              <td><code>hypr/hyprland.lua</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        Uma peculiaridade que economiza tempo: <strong>o shell é um processo só</strong>.
+        Barra, papel de parede, notificações, menu de energia, ajuda e a interface
+        do Jarvis vivem todos dentro do mesmo Quickshell. Eles compartilham o
+        objeto de tema em memória, então uma troca de cor move tudo junto, com a
+        mesma curva e a mesma duração — sem sincronizar processos.
+      </p>
+    </section>
+
+    <section id="s4">
+      <h2><span class="n">04</span> Motor de temas</h2>
+      <p>
+        É o núcleo do projeto e o lugar onde a maioria das alterações vai
+        acontecer. Um arquivo TOML descreve o tema; o motor o transforma em
+        onze arquivos de configuração e avisa cada programa.
+      </p>
+
+      <div class="flow">
+        <div class="flow-row">
+          <div class="node src">
+            <span class="t">themes/*.toml</span>
+            <span class="d">paleta, vidro,<br>shader, arte</span>
+          </div>
+          <div class="arrow">→</div>
+          <div class="node">
+            <span class="t">bin/rice</span>
+            <span class="d">renderiza<br>templates</span>
+          </div>
+          <div class="arrow">→</div>
+          <div class="stack">
+            <div class="node out"><span class="t">~/.config/…</span><span class="d">11 arquivos gerados</span></div>
+            <div class="node out"><span class="t">OSC 4/10/11</span><span class="d">terminais abertos</span></div>
+            <div class="node out"><span class="t">hooks/</span><span class="d">recarregam os apps</span></div>
+          </div>
+        </div>
+      </div>
+
+      <h3>Anatomia de um tema</h3>
+      <p>
+        Cada TOML tem quatro blocos. O <code>[palette]</code> traz 17 cores
+        semânticas; <code>[ansi]</code> traz as 16 do terminal; <code>[glass]</code>
+        define opacidade e desfoque; <code>[shader]</code> escolhe o fundo animado
+        e seus parâmetros.
+      </p>
+
+      <pre><code><span class="c"># themes/nocturne.toml</span>
+<span class="k">[palette]</span>
+bg           = <span class="s">"#1A1B26"</span>
+surface      = <span class="s">"#24283B"</span>
+accent       = <span class="s">"#7AA2F7"</span>
+accent2      = <span class="s">"#BB9AF7"</span>
+<span class="c"># … 13 outras</span>
+
+<span class="k">[glass]</span>
+opacity = 0.86      <span class="c"># terminal e barra</span>
+blur    = 28        <span class="c"># raio do desfoque</span>
+
+<span class="k">[shader]</span>
+name        = <span class="s">"aurora"</span>   <span class="c"># qual .frag usar</span>
+speed       = 0.25
+audio_react = 0.5      <span class="c"># quanto reage ao som</span>
+warp        = 0.30     <span class="c"># quanto reage ao mouse</span></code></pre>
+
+      <h3>Templates e filtros</h3>
+      <p>
+        Cada template declara seu destino na primeira linha e usa
+        <code>{{seção.chave}}</code> com filtros encadeados por <code>|</code>.
+        Os filtros existem porque cada programa quer a cor num formato diferente —
+        e essa tradução não deve estar espalhada pelo código.
+      </p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Filtro</th><th><code>#1A1B26</code> vira</th><th>Serve a</th></tr></thead>
+          <tbody>
+            <tr><td><code>nohash</code></td><td><code>1A1B26</code></td><td>fuzzel</td></tr>
+            <tr><td><code>rgbcsv</code></td><td><code>26,27,38</code></td><td>KDE <code>.colors</code></td></tr>
+            <tr><td><code>rgbfloat</code></td><td><code>0.1020, 0.1059, 0.1490</code></td><td>shaders GLSL</td></tr>
+            <tr><td><code>hypr</code></td><td><code>rgba(1a1b26ff)</code></td><td>Hyprland</td></tr>
+            <tr><td><code>hypr:0.55</code></td><td><code>rgba(1a1b268c)</code></td><td>sombras</td></tr>
+            <tr><td><code>alpha:0.5</code></td><td><code>rgba(26, 27, 38, 0.5)</code></td><td>CSS</td></tr>
+            <tr><td><code>contrast</code></td><td><code>#FFFFFF</code> ou <code>#000000</code></td><td>texto sobre acento</td></tr>
+            <tr><td><code>mix:#FFF:0.2</code></td><td>clareia 20%</td><td>variações</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        O filtro <code>contrast</code> merece nota: ele calcula luminância
+        relativa (WCAG) e devolve preto ou branco — o que for legível sobre
+        aquela cor. É o que impede texto de seleção ilegível quando um tema tem
+        acento claro.
+      </p>
+
+      <h3>Os onze consumidores</h3>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Template</th><th>Destino</th><th>Como recarrega</th></tr></thead>
+          <tbody>
+            <tr><td><code>ghostty</code></td><td>terminal</td><td>OSC + <code>SIGUSR2</code></td></tr>
+            <tr><td><code>hypr-colors-lua</code></td><td>compositor</td><td><code>hyprctl reload</code></td></tr>
+            <tr><td><code>hypr-colors</code></td><td>tela de bloqueio</td><td>lido ao bloquear</td></tr>
+            <tr><td><code>shell-theme</code></td><td>Quickshell (JSON)</td><td>observador de arquivo</td></tr>
+            <tr><td><code>kde-colors</code></td><td>Plasma inteiro</td><td><code>plasma-apply-colorscheme</code></td></tr>
+            <tr><td><code>qt6ct-colors</code></td><td>apps Qt fora do Plasma</td><td>ao abrir</td></tr>
+            <tr><td><code>gtk3</code> / <code>gtk4</code></td><td>apps GTK</td><td>pulso no dconf</td></tr>
+            <tr><td><code>fuzzel</code></td><td>launcher</td><td>ao abrir</td></tr>
+            <tr><td><code>mako</code></td><td>notificações</td><td>ao abrir</td></tr>
+            <tr><td><code>zen-colors</code></td><td>navegador</td><td>ao reiniciar</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note">
+        <span class="lbl">Detalhe que economiza um template inteiro</span>
+        <p>
+          O prompt do terminal (starship) não tem template. Ele usa <strong>nomes
+          ANSI</strong> (<code>blue</code>, <code>purple</code>) em vez de hexadecimais.
+          Como o motor reescreve a paleta ANSI do terminal por sequências de escape,
+          o prompt muda de cor sozinho — sem arquivo gerado e sem reiniciar o shell.
+        </p>
+      </div>
+
+      <h3>Hooks</h3>
+      <p>
+        Rodam em ordem alfabética depois que os arquivos são escritos. Cada um
+        sai em silêncio se seu alvo não estiver rodando, porque o mesmo motor é
+        usado tanto dentro do Hyprland quanto do Plasma.
+      </p>
+      <pre><code>10-hyprland    <span class="c">hyprctl reload</span>
+15-ghostty     <span class="c">SIGUSR2 — e SÓ ele; outro sinal derruba o terminal</span>
+20-gtk         <span class="c">pulso no dconf para os apps GTK relerem o CSS</span>
+25-plasma      <span class="c">esquema + cor de destaque do KDE</span>
+30-quickshell  <span class="c">IPC para interpolar em 800 ms</span>
+90-notify      <span class="c">aviso visual da troca</span></code></pre>
+
+      <h3>Automação</h3>
+      <p>
+        Dois temporizadores do systemd, desligados por padrão:
+        <code>rice-schedule</code> aplica o tema da faixa horária (definida em
+        <code>schedule.toml</code>) e <code>rice-rotate</code> sorteia um a cada
+        45 minutos. Liga-se com <code>rice auto on</code>.
+      </p>
+    </section>
+
+    <section id="s5">
+      <h2><span class="n">05</span> Shell em QML</h2>
+      <p>
+        Toda a interface — barra, papel de parede, notificações, painéis e
+        overlays — é um único processo Quickshell descrito em QML. O ponto de
+        entrada é <code>shell/shell.qml</code>.
+      </p>
+
+      <p>
+        O arquivo central é <code>Theme.qml</code>, um <em>singleton</em> que lê
+        <code>~/.config/rice/theme.json</code> e o observa. Cada cor tem um
+        <code>Behavior</code> de animação, e é isso — e só isso — que faz a
+        troca de tema ser uma transição de 800 ms em vez de um corte seco.
+        <strong>Nenhum outro arquivo do shell deve conter cor literal.</strong>
+      </p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Arquivo</th><th>Papel</th></tr></thead>
+          <tbody>
+            <tr><td><code>Theme.qml</code></td><td>singleton de cores, métricas e transição</td></tr>
+            <tr><td><code>Bar.qml</code></td><td>placa de vidro; três blocos de layout</td></tr>
+            <tr><td><code>Wallpaper.qml</code></td><td>shader, áudio, mouse, pausa em tela cheia</td></tr>
+            <tr><td><code>Workspaces</code> · <code>ActiveWindow</code> · <code>Clock</code></td><td>módulos da esquerda, centro e direita</td></tr>
+            <tr><td><code>AudioModule</code> + <code>AudioPanel</code></td><td>volume, pico real, abas Saída/Entrada/Efeitos</td></tr>
+            <tr><td><code>BluetoothModule</code> + <code>BluetoothPanel</code></td><td>parear, conectar, bateria do fone</td></tr>
+            <tr><td><code>MediaModule</code> · <code>NetworkModule</code> · <code>SysMon</code></td><td>MPRIS, rede, CPU/RAM/GPU</td></tr>
+            <tr><td><code>Notifications.qml</code></td><td>servidor freedesktop próprio</td></tr>
+            <tr><td><code>JarvisOverlay.qml</code></td><td>fala direto com o socket do agente</td></tr>
+            <tr><td><code>HelpOverlay</code> · <code>PowerMenu</code></td><td>atalhos e energia</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note">
+        <span class="lbl">Decisão de interface que vale replicar</span>
+        <p>
+          O indicador de área de trabalho ativa <strong>muda de forma</strong>
+          (estica numa pílula), não só de cor. Forma é percebida na visão
+          periférica mais rápido que cor — dá para saber onde se está sem olhar
+          diretamente para a barra.
+        </p>
+      </div>
+    </section>
+
+    <section id="s6">
+      <h2><span class="n">06</span> Shaders de fundo</h2>
+      <p>
+        O papel de parede não é imagem: é GLSL desenhando em tempo real, nas
+        cores do tema ativo. Trocar de tema não troca um arquivo — o mesmo campo
+        muda de cor e segue se movendo.
+      </p>
+
+      <h3>Pipeline de compilação</h3>
+      <p>
+        GLSL não tem <code>#include</code>, então <code>build.sh</code> concatena
+        três partes e chama o <code>qsb</code> (Qt Shader Baker), que produz o
+        formato que o Qt consome:
+      </p>
+      <pre><code>lib/header.glsl   <span class="c">uniforms — a ordem casa com as propriedades QML</span>
+lib/noise.glsl    <span class="c">ruído, fbm, mistura linear, dithering</span>
+lib/art.glsl      <span class="c">composição da silhueta do personagem</span>
+src/&lt;nome&gt;.frag   <span class="c">só o main()</span>
+        ↓ qsb
+compiled/&lt;nome&gt;.frag.qsb</code></pre>
+
+      <p>
+        Os <em>uniforms</em> disponíveis são: <code>time</code>, <code>speed</code>,
+        <code>warp</code>, <code>audioReact</code>, <code>audio</code>,
+        <code>audioBass</code>, <code>themeMix</code>, <code>resolution</code>,
+        <code>mouse</code>, <code>c0…c4</code> (paleta) e <code>artAmount</code>.
+      </p>
+
+      <div class="note">
+        <span class="lbl">Como o áudio chega ao shader</span>
+        <p>
+          O pico bruto do PipeWire treme demais para mover um fundo. O
+          <code>Wallpaper.qml</code> mantém <strong>dois envelopes</strong>: um
+          rápido (ataque instantâneo, queda suave) que serve de batida, e um lento
+          que aproxima energia de grave sem precisar de FFT.
+        </p>
+      </div>
+
+      <h3>Os dez</h3>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Shader</th><th>Tema</th><th>Ideia central</th></tr></thead>
+          <tbody>
+            <tr><td><code>aurora</code></td><td>nocturne</td><td>três cortinas em profundidades diferentes</td></tr>
+            <tr><td><code>flow</code></td><td>neon-void</td><td>campo curva-se em direção ao cursor; filamentos</td></tr>
+            <tr><td><code>frost</code></td><td>glass-mono</td><td>placas de gelo; borda por diferença finita</td></tr>
+            <tr><td><code>ember</code></td><td>ember</td><td>calor subindo; fagulhas em grade hasheada</td></tr>
+            <tr><td><code>canopy</code></td><td>nature-green</td><td>duas folhagens; a interseção abre um vão de luz</td></tr>
+            <tr><td><code>domain_fold</code></td><td>gojo</td><td>lente gravitacional — o espaço comprime perto do cursor</td></tr>
+            <tr><td><code>fissure</code></td><td>sukuna</td><td>cristas de ruído viram rachaduras que respiram com o grave</td></tr>
+            <tr><td><code>kagemane</code></td><td>shikamaru</td><td>coordenadas quantizadas: sombras em degraus, zero curvas</td></tr>
+            <tr><td><code>godspeed</code></td><td>killua</td><td>segmentos deslocados por ruído em duas frequências</td></tr>
+            <tr><td><code>verdict</code></td><td>higuruma</td><td>facho de teto, poeira, balança que assenta</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="s7">
+      <h2><span class="n">07</span> Jarvis</h2>
+      <p>
+        Agente local que responde por texto (<code>Super+A</code>) ou por voz
+        segurando <code>Super+V</code>. Roda inteiramente na máquina: o modelo no
+        Ollama, a transcrição no Whisper, a síntese no Piper. Nada sai daqui.
+      </p>
+
+      <div class="flow">
+        <div class="flow-row">
+          <div class="node src"><span class="t">pergunta</span><span class="d">texto ou voz</span></div>
+          <div class="arrow">→</div>
+          <div class="node"><span class="t">modelo</span><span class="d">propõe uma<br>ferramenta</span></div>
+          <div class="arrow">→</div>
+          <div class="node out"><span class="t">supervisor</span><span class="d">DECIDE</span></div>
+          <div class="arrow">→</div>
+          <div class="stack">
+            <div class="node"><span class="t">ALLOW</span><span class="d">executa direto</span></div>
+            <div class="node"><span class="t">CONFIRM</span><span class="d">espera o Enter</span></div>
+            <div class="node"><span class="t">DENY</span><span class="d">recusa e explica</span></div>
+          </div>
+        </div>
+      </div>
+
+      <p>
+        <strong>O modelo nunca executa nada.</strong> Ele só propõe chamadas; toda
+        a autoridade fica no <code>supervisor.py</code>. Isso não é desconfiança
+        genérica — é dimensionamento: um modelo de 7 bilhões de parâmetros erra, e
+        o dano possível precisa ser limitado por construção, não por confiança.
+      </p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Livre</th><th>Exige confirmação</th><th>Sempre recusado</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><code>find_files</code>, <code>read_file</code>, <code>list_dir</code>, <code>search_web</code>, <code>system_status</code>, <code>disk_usage</code>, <code>media_control</code>, <code>current_theme</code></td>
+              <td><code>move_files</code>, <code>rename</code>, <code>create_dir</code>, <code>organize</code></td>
+              <td><code>rm</code>, <code>sudo</code>, <code>chmod</code>, shell arbitrário, escrita fora de <code>$HOME</code>, leitura de <code>~/.ssh</code> e afins</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        Duas defesas que valem replicar: <code>Path.resolve()</code> elimina
+        <code>..</code> e links simbólicos <em>antes</em> da verificação — é o que
+        impede <code>~/Downloads/../../etc/passwd</code> de escapar; e colisão de
+        nome no destino vira <strong>erro</strong>, nunca sobrescrita silenciosa.
+      </p>
+
+      <p>
+        Todas as ações vão para <code>~/.local/share/jarvis/actions.jsonl</code>
+        com origem e destino reais, o que torna <code>jarvis --undo</code> um
+        movimento inverso de verdade, não uma reconstrução por adivinhação.
+        A política tem autoteste: <code>jarvis --test</code>.
+      </p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Peça</th><th>Escolha</th><th>Porquê</th></tr></thead>
+          <tbody>
+            <tr><td>Modelo</td><td><code>qwen2.5:7b-instruct-q4_K_M</code></td><td>4,7 GB — cabe na VRAM de 6 GB</td></tr>
+            <tr><td>Contexto</td><td class="num">4096</td><td>maior empurraria camadas para a CPU</td></tr>
+            <tr><td>Serviço</td><td>socket Unix, modo 0600</td><td>modelo fica quente entre perguntas (2,3 s de resposta)</td></tr>
+            <tr><td>Transcrição</td><td>faster-whisper <code>small</code>, int8, CPU</td><td>a GPU está ocupada com o modelo</td></tr>
+            <tr><td>Voz</td><td>piper <code>pt_BR-faber-medium</code></td><td>espeak-ng como reserva</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="s8">
+      <h2><span class="n">08</span> Como estender</h2>
+      <p>
+        Esta seção é a razão do documento existir. Cada receita abaixo é
+        completa — não há passo implícito.
+      </p>
+
+      <div class="recipe">
+        <h4><span class="tag">Tema</span> Adicionar uma paleta</h4>
+        <p>Copie um TOML existente e ajuste. Ele aparece em <code>rice list</code> na hora; não há registro a atualizar.</p>
+        <pre><code>cp ~/.rice/themes/nocturne.toml ~/.rice/themes/meutema.toml
+<span class="c"># edite [meta].name para "meutema" e as cores</span>
+rice set meutema</code></pre>
+      </div>
+
+      <div class="recipe">
+        <h4><span class="tag">Programa</span> Fazer um novo app seguir o tema</h4>
+        <p>Crie um template. A primeira linha declara o destino; o resto usa os filtros.</p>
+        <pre><code><span class="c"># ~/.rice/templates/meuapp.tmpl</span>
+#!out: ~/.config/meuapp/cores.conf
+fundo = {{palette.bg}}
+texto = {{palette.fg}}
+realce = {{palette.accent|nohash}}</code></pre>
+        <p style="margin-top:.9rem;margin-bottom:.5rem">Se o programa precisar de um empurrão para reler, acrescente um hook:</p>
+        <pre><code><span class="c"># ~/.rice/hooks/40-meuapp  (executável)</span>
+pgrep -x meuapp &gt;/dev/null || exit 0
+pkill -HUP -x meuapp</code></pre>
+      </div>
+
+      <div class="recipe">
+        <h4><span class="tag">Shader</span> Adicionar um fundo animado</h4>
+        <p>Escreva só o <code>main()</code>; o cabeçalho e as funções de ruído são concatenados na compilação.</p>
+        <pre><code><span class="c"># ~/.rice/shell/shaders/src/meushader.frag</span>
+void main() {
+    vec2 uv = qt_TexCoord0;
+    vec2 p  = (uv - 0.5) * vec2(resolution.x / resolution.y, 1.0);
+    float t = time * speed;
+
+    vec3 col = c0.rgb;
+    col = mixLinear(col, c2.rgb, fbm(p * 2.0 + t * 0.1, 4));
+    col += c3.rgb * audio * audioReact * 0.3;
+
+    col = dither(col, gl_FragCoord.xy);
+    fragColor = vec4(col, 1.0) * qt_Opacity;
+}</code></pre>
+        <p style="margin-top:.9rem;margin-bottom:.5rem">Compile e aponte um tema para ele:</p>
+        <pre><code>~/.rice/shell/shaders/build.sh
+<span class="c"># no TOML do tema:  [shader] name = "meushader"</span></code></pre>
+      </div>
+
+      <div class="recipe">
+        <h4><span class="tag">Barra</span> Adicionar um módulo</h4>
+        <p>Crie o QML no diretório <code>shell/</code> — o Quickshell registra pelo nome do arquivo — e insira na linha da barra.</p>
+        <pre><code><span class="c">// ~/.rice/shell/MeuModulo.qml</span>
+import QtQuick
+Item {
+    implicitWidth: txt.implicitWidth + 12
+    implicitHeight: Theme.barHeight - 12
+    Text {
+        id: txt
+        anchors.centerIn: parent
+        text: "olá"
+        color: Theme.fgDim          <span class="c">// nunca cor literal</span>
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSize - 1
+    }
+}</code></pre>
+        <p style="margin-top:.9rem;margin-bottom:.5rem">Em <code>Bar.qml</code>, dentro do <code>RowLayout</code> da direita:</p>
+        <pre><code>MediaModule {}
+MeuModulo {}        <span class="c">// ← aqui</span>
+SysMon {}</code></pre>
+      </div>
+
+      <div class="recipe">
+        <h4><span class="tag">Jarvis</span> Adicionar uma ferramenta</h4>
+        <p>São três pontos, e a ordem importa: implementar, classificar na política, declarar ao modelo.</p>
+        <pre><code><span class="c"># 1. jarvis/tools.py — implementação</span>
+def contar_arquivos(directory: str = "~") -> str:
+    p = check_read(directory)
+    return f"{len(list(p.iterdir()))} itens em {_short(p)}"
+
+READERS["contar_arquivos"] = contar_arquivos
+
+<span class="c"># 2. jarvis/supervisor.py — classificação (SEM isto, é recusada)</span>
+READ_ONLY_TOOLS = { ..., "contar_arquivos" }
+
+<span class="c"># 3. jarvis/agent.py — declaração ao modelo</span>
+{"type": "function", "function": {
+    "name": "contar_arquivos",
+    "description": "Conta quantos itens há numa pasta.",
+    "parameters": {"type": "object",
+        "properties": {"directory": {"type": "string"}}}}}</code></pre>
+        <p style="margin-top:.9rem;margin-bottom:.5rem">Depois: <code>systemctl --user restart jarvis</code>.</p>
+      </div>
+
+      <div class="recipe">
+        <h4><span class="tag">Atalho</span> Adicionar uma tecla</h4>
+        <p>No <code>hypr/hyprland.lua</code>. Valide antes de aplicar — a configuração é Lua e um erro de sintaxe derruba a sessão.</p>
+        <pre><code>hl.bind(mod .. " + G", hl.dsp.exec_cmd("meu-comando"),
+        { description = "o que isso faz" })
+
+<span class="c"># validar sem iniciar sessão:</span>
+Hyprland --verify-config</code></pre>
+      </div>
+    </section>
+
+    <section id="s9">
+      <h2><span class="n">09</span> Armadilhas já pagas</h2>
+      <p>
+        Cada item abaixo custou tempo de diagnóstico. Estão aqui para não serem
+        redescobertos.
+      </p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Sintoma</th><th>Causa real</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>Trocar de tema mudava só a cor das letras no terminal</td>
+              <td>As sequências OSC trocam a paleta ANSI, mas <strong>não</strong> o fundo, a opacidade nem o desfoque do Ghostty — esses vêm do arquivo. E um único campo inválido faz o Ghostty <strong>rejeitar o arquivo inteiro</strong>.</td>
+            </tr>
+            <tr>
+              <td>Fundo virava, mas seleções continuavam roxas</td>
+              <td>O Plasma 6 aplica <code>General/AccentColor</code> <strong>por cima</strong> do esquema de cores. Trocar o esquema sem trocar o destaque muda metade da interface.</td>
+            </tr>
+            <tr>
+              <td>Modelo de IA rodando 100 % em CPU</td>
+              <td>Instalação manual do Ollama não reconhecia o driver 610 (reportava <code>0 B</code> de VRAM). O pacote <code>ollama-cuda</code> do repositório resolve. Ele <em>declara</em> dependência do toolkit CUDA de 4,8 GB, mas usa as próprias bibliotecas e não precisa dele.</td>
+            </tr>
+            <tr>
+              <td>Diálogo "Abrir arquivo" não aparecia</td>
+              <td>Sem <code>hyprland-portals.conf</code>, o portal escolhido é o do KDE, que espera o Plasma rodando.</td>
+            </tr>
+            <tr>
+              <td>Segunda sessão gráfica não abria</td>
+              <td>O SDDM <strong>recusa</strong> criar sessão duplicada para o mesmo usuário — autentica e devolve à existente. E <code>systemd-run</code> ignora <code>PAMName</code>, então não há sessão logind e o compositor morre por falta de acesso à GPU. Só resta o caminho por terminal virtual.</td>
+            </tr>
+            <tr>
+              <td>Configuração do Hyprland com 26 erros</td>
+              <td>A versão 0.56 migrou para Lua. O formato <code>.conf</code> ainda carrega, mas várias opções mudaram de nome. A lista canônica está em <code>/usr/share/hypr/stubs/hl.meta.lua</code>.</td>
+            </tr>
+            <tr>
+              <td>Copiar algo e perder ao fechar a janela</td>
+              <td>No Wayland quem guarda a área de transferência é o aplicativo de origem, não o sistema. Resolve-se com <code>wl-clip-persist</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note warn">
+        <span class="lbl">Regra que se repetiu duas vezes</span>
+        <p>
+          Um ambiente sem menu não consegue se explicar. Nas duas vezes em que o
+          usuário ficou preso — num terminal sem saber o login, e no Hyprland sem
+          saber os atalhos — a informação existia, mas estava no chat, não na tela.
+          <strong>A saída e as teclas essenciais precisam estar visíveis no
+          próprio ambiente.</strong> Daí existirem o <code>/etc/issue</code>
+          customizado e a tela de ajuda que abre sozinha na primeira sessão.
+        </p>
+      </div>
+    </section>
+
+    <section id="s10">
+      <h2><span class="n">10</span> Estado e pendências</h2>
+
+      <h3>Pronto</h3>
+      <p>
+        Terminal completo (Ghostty, fish, starship e utilitários), Hyprland
+        configurado e validado, shell com barra e painéis, motor de temas com
+        onze consumidores, dez shaders, Jarvis com voz, Zen Browser, e a
+        infraestrutura de desktop: portais, ícones, montagem automática,
+        área de transferência persistente, menu de energia.
+      </p>
+
+      <h3>Pendente</h3>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Item</th><th>Natureza</th></tr></thead>
+          <tbody>
+            <tr><td>Alguns shaders não agradaram visualmente</td><td>Ajuste em <code>src/*.frag</code>; iteração rápida com <code>build.sh</code></td></tr>
+            <tr><td>PNGs dos cinco personagens</td><td>Depende de arte externa; os temas rodam sem eles (<code>artAmount = 0</code>)</td></tr>
+            <tr><td><code>rice-setup-zen</code> após o primeiro uso</td><td>O perfil do navegador precisa existir antes</td></tr>
+            <tr><td>Migrar <code>/home</code> para SSD</td><td>Maior ganho de desempenho restante; exige apagar o Windows, com backup verificado</td></tr>
+            <tr><td>Camada de função no <code>keyd</code></td><td>Configurada, não confirmada — o monitor não enxerga o teclado enquanto o daemon o mantém exclusivo</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Comandos de referência</h3>
+      <pre><code>rice list · set · next · undo · show     <span class="c">temas</span>
+rice auto on|off|status                  <span class="c">troca automática</span>
+rice-doctor                              <span class="c">diagnóstico do ambiente</span>
+rice-switch-session                      <span class="c">alternar sessões abertas</span>
+jarvis "pergunta" · --sim · --undo       <span class="c">agente</span>
+jarvis --test                            <span class="c">autoteste de segurança</span>
+shell/shaders/build.sh [nome]            <span class="c">compilar shaders</span>
+Hyprland --verify-config                 <span class="c">validar sem iniciar</span></code></pre>
+    </section>
+
+    <footer>
+      <p>
+        Documento gerado a partir do estado real do repositório em 19 de agosto
+        de 2026 — 22 commits, 108 arquivos. Todo caminho e comando citado foi
+        verificado contra o sistema em funcionamento.
+      </p>
+    </footer>
+  </main>
+</div>
