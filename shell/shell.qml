@@ -29,4 +29,6 @@ ShellRoot {
     HelpOverlay {}
 
     PowerMenu {}
+
+    AppMenu {}
 }

@@ -65,6 +65,10 @@ PanelWindow {
             spacing: Theme.gap
 
             // ── esquerda ────────────────────────────────────────────────
+            AppsButton {
+                Layout.alignment: Qt.AlignVCenter
+            }
+
             Workspaces {
                 Layout.alignment: Qt.AlignVCenter
             }

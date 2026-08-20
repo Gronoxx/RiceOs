@@ -43,6 +43,7 @@ Scope {
         {
             title: "essencial",
             keys: [
+                ["Super + Espaço",    "MENU DE APLICATIVOS (clicável)"],
                 ["Super + Enter",     "abrir o terminal"],
                 ["Super + R",         "procurar e abrir programas"],
                 ["Super + Q",         "fechar a janela atual"],

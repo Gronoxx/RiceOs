@@ -154,7 +154,11 @@ hl.bind(mod .. " + Q",          hl.dsp.window.close())
 hl.bind(mod .. " + E",          hl.dsp.exec_cmd(files))
 hl.bind(mod .. " + R",          hl.dsp.exec_cmd(launcher))
 hl.bind(mod .. " + F",          hl.dsp.window.fullscreen())
-hl.bind(mod .. " + Space",      hl.dsp.window.float({ action = "toggle" }))
+-- Super+Espaco abre o lancador. E' a tecla que Spotlight, krunner e o menu
+-- do Windows usam; insistir na convencao de tiling puro (Super+R) so' serve
+-- para quem ja conhece Hyprland. Super+R continua funcionando.
+hl.bind(mod .. " + Space",         hl.dsp.exec_cmd("qs ipc call apps toggle"))
+hl.bind(mod .. " + SHIFT + Space", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mod .. " + P",          hl.dsp.window.pseudo())
 hl.bind(mod .. " + S",          hl.dsp.layout("togglesplit"))
 hl.bind(mod .. " + L",          hl.dsp.exec_cmd("hyprlock"))
