@@ -246,6 +246,16 @@ hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"), { locked = true, repeating = true })
 
 -- ═══════════════════════════════════════════════════════ regras de janela
+-- A tela de pedido de doacao do Hyprland aparece sozinha de tempos em tempos
+-- e rouba o foco. Ela e' legitima, mas atrapalha o uso: mandamos para um
+-- workspace especial em vez de deixar no meio da sessao.
+hl.window_rule({
+    name  = "hyprland-donate",
+    match = { class = "^hyprland-donate-screen$" },
+    workspace = "special:silent",
+    no_focus = true,
+})
+
 hl.window_rule({
     name  = "suppress-maximize",
     match = { class = ".*" },

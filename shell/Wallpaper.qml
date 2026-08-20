@@ -58,7 +58,8 @@ PanelWindow {
     property real audioSlow: 0
 
     Timer {
-        interval: 16          // ~60Hz; o shader roda a 120, isto so' alimenta
+        interval: 16          // ~60Hz: o envelope amostra mais rapido que o shader
+                              // desenha (30 fps), para nao perder picos curtos
         running: wallpaper.active
         repeat: true
         onTriggered: {
@@ -71,10 +72,20 @@ PanelWindow {
     }
 
     // ── tempo ────────────────────────────────────────────────────────────
+    // O shader NAO precisa dos 120 Hz do monitor. Um campo ambiente a 30 fps
+    // e' indistinguivel a olho nu e custa um terco da GPU — o que importa numa
+    // 1660 SUPER que tambem carrega o modelo do Jarvis.
+    //
+    // As JANELAS continuam animando a 120 Hz: isso aqui so' governa a taxa em
+    // que o fundo e' redesenhado.
+    readonly property int fpsTarget: 30
     property real elapsed: 0
-    FrameAnimation {
+
+    Timer {
+        interval: Math.round(1000 / wallpaper.fpsTarget)
         running: wallpaper.active
-        onTriggered: wallpaper.elapsed += frameTime
+        repeat: true
+        onTriggered: wallpaper.elapsed += interval
     }
 
     // ── mouse ────────────────────────────────────────────────────────────
