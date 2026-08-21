@@ -28,7 +28,10 @@ nome       = "qwen"
 transporte = "openai"
 modelo     = "qwen3.8-max"
 titular    = true
-base_url   = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+# `{workspace}` e' substituido por DASHSCOPE_WORKSPACE_ID do secrets.env. O
+# endereco generico (dashscope-intl) tambem existe e autentica, mas nega todos
+# os modelos com AccessDenied.Unpurchased — o endpoint por conta e' o que vale.
+base_url   = "https://{workspace}.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1"
 chave_env  = "DASHSCOPE_API_KEY"
 # A regiao de Singapura nao e' preferencia: e' o unico escopo de deployment que
 # concede a cota gratuita de 1M tokens por 90 dias.

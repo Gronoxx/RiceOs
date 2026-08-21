@@ -185,11 +185,33 @@ def _openai(j: Jurado, prompt: str) -> str:
         raise Falha(f"{j.nome}: variavel {j.chave_env} nao definida",
                     definitiva=True)
 
+    # Endpoint por workspace, quando o provedor usa esse modelo.
+    #
+    # O DashScope tem duas formas de endereco: o generico
+    # `dashscope-intl.aliyuncs.com` e um por conta,
+    # `{WorkspaceId}.ap-southeast-1.maas.aliyuncs.com`. O generico AUTENTICA
+    # (chega a listar 162 modelos) mas responde `AccessDenied.Unpurchased` em
+    # todos eles — o que faz parecer conta sem credito quando o problema e' so'
+    # estar falando com o endereco errado.
+    #
+    # O ID nao e' segredo, mas e' dado de conta: fica no mesmo secrets.env das
+    # chaves, fora do repositorio.
+    base = j.base_url
+    if "{workspace}" in base:
+        ws = os.environ.get("DASHSCOPE_WORKSPACE_ID", "").strip()
+        if not ws:
+            raise Falha(
+                f"{j.nome}: falta DASHSCOPE_WORKSPACE_ID em "
+                f"~/.config/rice/secrets.env — o endereco do QwenCloud inclui "
+                f"o workspace, e sem ele o servidor nega todos os modelos",
+                definitiva=True)
+        base = base.replace("{workspace}", ws)
+
     corpo = {"model": j.modelo,
              "messages": [{"role": "user", "content": prompt}]}
     corpo.update(j.extra)
 
-    d = _http_json(j.base_url.rstrip("/") + "/chat/completions", corpo,
+    d = _http_json(base.rstrip("/") + "/chat/completions", corpo,
                    {"Content-Type": "application/json",
                     "Authorization": f"Bearer {chave}"}, j.nome)
 
