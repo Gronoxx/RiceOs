@@ -50,6 +50,8 @@ command -v grim >/dev/null || { echo "rice-shot: falta o pacote 'grim'" >&2; exi
 TMP=$(mktemp -d)
 SWAY_PID=""
 cleanup() {
+    # devolve o estado da estreia da ajuda
+    [ "${TINHA_MARCA:-0}" = "0" ] && rm -f "${MARCA_AJUDA:-}" 2>/dev/null
     pkill -x qs 2>/dev/null
     [ -n "$SWAY_PID" ] && kill "$SWAY_PID" 2>/dev/null
     sleep 1
@@ -59,6 +61,15 @@ cleanup() {
 trap cleanup EXIT
 
 sockets() { ls "$XDG_RUNTIME_DIR"/wayland-* 2>/dev/null | grep -v '\.lock$' | sort; }
+
+# A tela de ajuda abre sozinha na PRIMEIRA vez que o ambiente sobe, e grava uma
+# marca para não insistir depois. Cada captura aqui sobe o shell — ou seja, cada
+# foto consumia a estreia do usuário sem ninguém notar. Isso já aconteceu: a
+# marca estava gravada desde um teste, e a primeira entrada real dele teria sido
+# num ambiente que não se explicava. Preserva e devolve.
+MARCA_AJUDA="$HOME/.rice/state/help-seen"
+TINHA_MARCA=0
+[ -f "$MARCA_AJUDA" ] && TINHA_MARCA=1
 
 pkill -x qs 2>/dev/null
 pkill -x sway 2>/dev/null

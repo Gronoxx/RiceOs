@@ -6,7 +6,8 @@
     torneio rodar <ID>
     torneio retomar <ID>
     torneio estado [<ID>]
-    torneio jurados
+    torneio jurados            quem joga e se a chave existe
+    torneio testar [jurado]    manda uma pergunta real e ve se responde
     torneio noturno            (o que o timer chama)
 
 O sistema entrega FINAL.md e PARA. Nada entra no DECISION_REGISTER sem ato
@@ -356,8 +357,44 @@ def cmd_noturno(_args: list[str]) -> int:
     print(f"{DIM}decisao da noite: {ident}{RESET}")
     return cmd_novo([ident])
 
+
+def cmd_testar(args: list[str]) -> int:
+    """Manda uma pergunta trivial a cada jurado e diz se respondeu.
+
+    Existe para a chave ser conferida AGORA, no terminal, e nao as 3 da manha
+    quando o disjuntor abortar a decisao da noite.
+    """
+    todos = adaptadores.carregar_jurados()
+    alvos = args if args else [n for n, j in todos.items() if j.titular]
+    falhou = False
+
+    for nome in alvos:
+        j = todos.get(nome)
+        if j is None:
+            print(f"  {RED}{nome}: nao existe em jurados.toml{RESET}")
+            falhou = True
+            continue
+        print(f"  {BOLD}{nome:<8}{RESET} ", end="", flush=True)
+        try:
+            texto, _ = adaptadores.enviar(
+                j, "Responda apenas com a palavra: pronto")
+            resumo = " ".join(texto.split())[:60]
+            print(f"{GREEN}ok{RESET} {DIM}— respondeu {resumo!r}{RESET}")
+        except adaptadores.Falha as f:
+            marca = "definitiva" if f.definitiva else "transitoria"
+            print(f"{RED}falhou{RESET} {DIM}({marca}){RESET}\n           {f}")
+            falhou = True
+
+    if falhou:
+        print(f"\n{YELLOW}Alguma coisa nao respondeu.{RESET} Se for chave "
+              f"ausente, edite {DIM}~/.config/rice/secrets.env{RESET} e rode "
+              f"de novo.")
+        return 1
+    print(f"\n{GREEN}Todos responderam.{RESET} O torneio pode rodar sozinho.")
+    return 0
+
 COMANDOS = {"novo": cmd_novo, "briefing": cmd_briefing, "rodar": cmd_rodar,
-            "retomar": cmd_retomar, "estado": cmd_estado, "jurados": cmd_jurados, "noturno": cmd_noturno}
+            "retomar": cmd_retomar, "estado": cmd_estado, "jurados": cmd_jurados, "noturno": cmd_noturno, "testar": cmd_testar}
 
 
 def main() -> int:

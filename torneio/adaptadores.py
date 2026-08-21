@@ -20,6 +20,30 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 BASE = Path(__file__).parent
+SEGREDOS = Path.home() / ".config" / "rice" / "secrets.env"
+
+
+def _carregar_segredos() -> None:
+    """Le as chaves de `~/.config/rice/secrets.env` para o ambiente.
+
+    Existe para que a chave nunca precise morar no `.bashrc` — foi assim que o
+    GITHUB_TOKEN acabou versionado. O arquivo tem permissao 600 e fica fora do
+    repositorio; variavel ja' definida no ambiente tem precedencia, entao da'
+    para sobrescrever pontualmente sem editar nada.
+    """
+    if not SEGREDOS.exists():
+        return
+    for linha in SEGREDOS.read_text().splitlines():
+        linha = linha.strip()
+        if not linha or linha.startswith("#") or "=" not in linha:
+            continue
+        chave, _, valor = linha.partition("=")
+        chave, valor = chave.strip(), valor.strip().strip('"').strip("'")
+        if valor and not os.environ.get(chave):
+            os.environ[chave] = valor
+
+
+_carregar_segredos()
 JURADOS = BASE / "jurados.toml"
 VAULT = Path.home() / "vault"
 

@@ -8,6 +8,10 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
+# As chaves vivem fora do repositório, num arquivo 600. O `-` na frente faz o
+# serviço subir mesmo sem ele — aí o torneio roda só com o jurado Claude em vez
+# de falhar por inteiro.
+EnvironmentFile=-%h/.config/rice/secrets.env
 # Uma decisão por noite. Não esvaziar a fila em rajada é regra do handoff, e
 # tem razão prática: se algo estiver errado no briefing ou nos prompts, o
 # estrago fica em um item, não em dez.
