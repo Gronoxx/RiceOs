@@ -86,6 +86,7 @@ class Jurado:
     ferramentas: str = ""
     base_url: str = ""
     chave_env: str = ""
+    alternativa: str = ""
     extra: dict = field(default_factory=dict)
 
 
@@ -236,9 +237,11 @@ def _gemini(j: Jurado, prompt: str) -> str:
 
 # ── interface unica ──────────────────────────────────────────────────────────
 
-def enviar(j: Jurado, prompt: str,
-           sessao: str | None = None) -> tuple[str, str | None]:
-    """Devolve (resposta, nova_sessao). `nova_sessao` so' existe no Claude."""
+SOBRECARGA = ("503", "429", "high demand", "UNAVAILABLE", "RESOURCE_EXHAUSTED")
+
+
+def _despachar(j: Jurado, prompt: str,
+               sessao: str | None) -> tuple[str, str | None]:
     if j.transporte == "claude-cli":
         return _claude_cli(j, prompt, sessao)
     if j.transporte == "openai":
@@ -247,3 +250,21 @@ def enviar(j: Jurado, prompt: str,
         return _gemini(j, prompt), None
     raise Falha(f"{j.nome}: transporte desconhecido {j.transporte!r}",
                 definitiva=True)
+
+
+def enviar(j: Jurado, prompt: str,
+           sessao: str | None = None) -> tuple[str, str | None]:
+    """Devolve (resposta, nova_sessao). `nova_sessao` so' existe no Claude."""
+    try:
+        return _despachar(j, prompt, sessao)
+    except Falha as f:
+        # Sobrecarga do provedor nao e' problema nosso nem tem conserto do
+        # nosso lado — e' fila. Se o jurado declarou um modelo alternativo,
+        # vale mais entregar com ele do que perder a rodada inteira. Trocar de
+        # modelo aqui NAO e' silencioso: o log do torneio registra a queda.
+        if not j.alternativa or not any(s in str(f) for s in SOBRECARGA):
+            raise
+        reserva = Jurado(**{**j.__dict__, "modelo": j.alternativa,
+                            "alternativa": ""})
+        texto, nova = _despachar(reserva, prompt, sessao)
+        return texto, nova

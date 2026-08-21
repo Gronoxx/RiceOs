@@ -363,35 +363,74 @@ def cmd_testar(args: list[str]) -> int:
 
     Existe para a chave ser conferida AGORA, no terminal, e nao as 3 da manha
     quando o disjuntor abortar a decisao da noite.
+
+    Usa timeout proprio, bem menor que o do torneio: aqui a pergunta e' de tres
+    palavras, entao esperar dez minutos nao ajuda ninguem — so' faz parecer
+    travado. O tempo decorrido aparece na tela justamente porque um modelo com
+    raciocinio alto pode levar 30 ou 40 segundos, e sem numero na tela isso e'
+    indistinguivel de travamento.
     """
+    import time
+
     todos = adaptadores.carregar_jurados()
     alvos = args if args else [n for n, j in todos.items() if j.titular]
     falhou = False
 
-    for nome in alvos:
-        j = todos.get(nome)
-        if j is None:
-            print(f"  {RED}{nome}: nao existe em jurados.toml{RESET}")
-            falhou = True
-            continue
-        print(f"  {BOLD}{nome:<8}{RESET} ", end="", flush=True)
-        try:
-            texto, _ = adaptadores.enviar(
-                j, "Responda apenas com a palavra: pronto")
-            resumo = " ".join(texto.split())[:60]
-            print(f"{GREEN}ok{RESET} {DIM}— respondeu {resumo!r}{RESET}")
-        except adaptadores.Falha as f:
-            marca = "definitiva" if f.definitiva else "transitoria"
-            print(f"{RED}falhou{RESET} {DIM}({marca}){RESET}\n           {f}")
-            falhou = True
+    limite_antigo = adaptadores.TIMEOUT
+    adaptadores.TIMEOUT = 120
+
+    try:
+        for nome in alvos:
+            j = todos.get(nome)
+            if j is None:
+                print(f"  {RED}{nome}: nao existe em jurados.toml{RESET}")
+                falhou = True
+                continue
+
+            print(f"  {BOLD}{nome:<8}{RESET} {DIM}consultando "
+                  f"{j.modelo}… (ate' 120s){RESET}", end="", flush=True)
+            t0 = time.monotonic()
+            try:
+                texto, _ = adaptadores.enviar(
+                    j, "Responda apenas com a palavra: pronto")
+                dt = time.monotonic() - t0
+                resumo = " ".join(texto.split())[:44]
+                print(f"\r  {BOLD}{nome:<8}{RESET} {GREEN}ok{RESET} "
+                      f"{DIM}em {dt:.1f}s — {resumo!r}{RESET}"
+                      + " " * 20)
+                if dt > 20:
+                    print(f"           {YELLOW}lento{RESET} {DIM}— com cinco "
+                          f"chamadas por torneio, sao ~{dt*5/60:.0f} min so' de "
+                          f"espera. Aceitavel de madrugada.{RESET}")
+            except adaptadores.Falha as f:
+                dt = time.monotonic() - t0
+                print(f"\r  {BOLD}{nome:<8}{RESET} {RED}falhou{RESET} "
+                      f"{DIM}em {dt:.1f}s{RESET}" + " " * 30)
+                print(f"           {f}")
+                # O erro mais provavel de cada provedor tem conserto conhecido;
+                # dizer qual poupa uma rodada de tentativa e erro.
+                texto_erro = str(f)
+                if "Unpurchased" in texto_erro or "AccessDenied" in texto_erro:
+                    print(f"           {YELLOW}A chave autentica mas o servico "
+                          f"nao esta' ativado.{RESET}")
+                    print(f"           Abra o console do Model Studio na regiao "
+                          f"Singapore e aceite o acordo de servico —")
+                    print(f"           criar a chave e ativar o servico sao "
+                          f"passos diferentes, e a cota vem do segundo.")
+                elif "nao definida" in texto_erro:
+                    print(f"           {YELLOW}Falta a chave em "
+                          f"~/.config/rice/secrets.env{RESET}")
+                falhou = True
+    finally:
+        adaptadores.TIMEOUT = limite_antigo
 
     if falhou:
-        print(f"\n{YELLOW}Alguma coisa nao respondeu.{RESET} Se for chave "
-              f"ausente, edite {DIM}~/.config/rice/secrets.env{RESET} e rode "
-              f"de novo.")
+        print(f"\n{YELLOW}Nem todos responderam.{RESET} O torneio ainda roda — "
+              f"com menos jurados,\ne avisando que o numero ficou par.")
         return 1
     print(f"\n{GREEN}Todos responderam.{RESET} O torneio pode rodar sozinho.")
     return 0
+
 
 COMANDOS = {"novo": cmd_novo, "briefing": cmd_briefing, "rodar": cmd_rodar,
             "retomar": cmd_retomar, "estado": cmd_estado, "jurados": cmd_jurados, "noturno": cmd_noturno, "testar": cmd_testar}

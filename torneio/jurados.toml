@@ -44,6 +44,15 @@ chave_env  = "GEMINI_API_KEY"
 # dele ja' e' "medium". Custa mais tokens de saida, e no tier gratuito isso
 # consome cota em vez de dinheiro.
 extra      = { thinking_level = "high" }
+# O 3.7-flash e' o mais capaz da linha, mas no tier gratuito ele vive
+# congestionado: medido, 37s para responder "pronto", e HTTP 503 "experiencing
+# high demand" logo em seguida. O 3.6-flash respondeu a mesma pergunta em 5,9s.
+#
+# Em vez de escolher entre capacidade e disponibilidade, o adaptador tenta o
+# titular e cai para este quando o provedor diz que esta' sobrecarregado. De
+# madrugada, sem ninguem para destravar, um jurado mais fraco vale mais que
+# jurado nenhum.
+alternativa = "gemini-3.6-flash"
 
 # ── reserva ──────────────────────────────────────────────────────────────────
 # Nao entra sozinho: `--jurados claude,qwen,mimo` o promove quando algum titular
