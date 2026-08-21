@@ -173,8 +173,9 @@ def consultar(e: Estado, nome: str, prompt: str, destino: Path) -> str:
         e.sessoes[nome] = sessao
     destino.parent.mkdir(parents=True, exist_ok=True)
     destino.write_text(texto)
+    uso = dict(adaptadores.ULTIMO_USO)
     registrar(e, "resposta", jurado=nome, arquivo=str(destino.name),
-              caracteres=len(texto))
+              caracteres=len(texto), uso=uso)
     gravar(e)
     return texto
 

@@ -278,6 +278,40 @@ def cmd_estado(args: list[str]) -> int:
         print(f"  atualizado   {e.atualizado_em}")
         if e.vencedora:
             print(f"  vencedora    {e.vencedora}")
+        # Consumo acumulado, lido do log. Nao fica no estado.json de
+        # proposito: e' derivado, e derivado que se guarda em dois lugares
+        # diverge.
+        registro = e.pasta / "log.jsonl"
+        if registro.exists():
+            import json as _json
+            entrada = saida = 0
+            custo = 0.0
+            por_jurado: dict[str, int] = {}
+            for linha in registro.read_text().splitlines():
+                try:
+                    d = _json.loads(linha)
+                except Exception:
+                    continue
+                if d.get("evento") != "resposta":
+                    continue
+                u = d.get("uso") or {}
+                entrada += u.get("prompt_tokens") or 0
+                saida += u.get("completion_tokens") or 0
+                custo += u.get("custo_usd") or 0.0
+                n = d.get("jurado", "?")
+                por_jurado[n] = por_jurado.get(n, 0) + ((u.get("prompt_tokens") or 0)
+                                                        + (u.get("completion_tokens") or 0))
+            if entrada or saida:
+                print(f"  consumo     {entrada:,} entrada · {saida:,} saida"
+                      .replace(",", "."))
+                if custo:
+                    print(f"  custo       US$ {custo:.3f} {DIM}(o do Claude e' cota "
+                          f"da assinatura, nao fatura){RESET}")
+                if por_jurado:
+                    detalhe = " · ".join(f"{k} {v//1000}k" for k, v in
+                                         sorted(por_jurado.items()))
+                    print(f"  por jurado  {DIM}{detalhe}{RESET}")
+
         if e.motivo_aborto:
             print(f"  {RED}aborto{RESET}       {e.motivo_aborto}")
         print(f"  pasta        {e.pasta}")

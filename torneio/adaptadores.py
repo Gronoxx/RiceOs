@@ -47,6 +47,11 @@ _carregar_segredos()
 JURADOS = BASE / "jurados.toml"
 VAULT = Path.home() / "vault"
 
+# Consumo da ultima chamada, preenchido pelos transportes. E' um dicionario
+# global de proposito: a interface `enviar()` devolve texto, e mudar a
+# assinatura so' para carregar telemetria contaminaria todos os chamadores.
+ULTIMO_USO: dict = {}
+
 TIMEOUT = 600  # 10 min: raciocinio estendido em briefing longo demora mesmo.
 
 # Tudo que possa alterar estado, dentro ou fora da maquina. A lista e' explicita
@@ -158,6 +163,17 @@ def _claude_cli(j: Jurado, prompt: str, sessao: str | None) -> tuple[str, str | 
     texto = d.get("result") or ""
     if not texto.strip():
         raise Falha(f"{j.nome}: resposta vazia")
+    uso = d.get("usage") or {}
+    ULTIMO_USO.clear()
+    ULTIMO_USO.update({
+        "prompt_tokens": uso.get("input_tokens"),
+        "completion_tokens": uso.get("output_tokens"),
+        "cache_read": uso.get("cache_read_input_tokens"),
+        "cache_creation": uso.get("cache_creation_input_tokens"),
+        # O Claude ja' entrega o custo calculado. Com assinatura isso e' cota,
+        # nao dinheiro — mas serve de referencia comparavel.
+        "custo_usd": d.get("total_cost_usd"),
+    })
     return texto, d.get("session_id")
 
 
@@ -221,6 +237,10 @@ def _openai(j: Jurado, prompt: str) -> str:
         raise Falha(f"{j.nome}: formato inesperado — {json.dumps(d)[:300]}")
     if not (texto or "").strip():
         raise Falha(f"{j.nome}: resposta vazia")
+    # Guarda o consumo para o log. Quem paga por token quer saber quanto uma
+    # deliberacao custou, e descobrir isso pela fatura no fim do mes e' tarde.
+    ULTIMO_USO.clear()
+    ULTIMO_USO.update(d.get("usage") or {})
     return texto
 
 
@@ -243,6 +263,17 @@ def _gemini(j: Jurado, prompt: str) -> str:
                     "x-goog-api-key": chave}, j.nome)
 
     try:
+        uso = d.get("usageMetadata") or {}
+        ULTIMO_USO.clear()
+        ULTIMO_USO.update({
+            "prompt_tokens": uso.get("promptTokenCount"),
+            "completion_tokens": uso.get("candidatesTokenCount"),
+            "total_tokens": uso.get("totalTokenCount"),
+            # Tokens de raciocinio contam como saida na cobranca do Gemini, e
+            # com thinking_level alto eles dominam o total — separar deixa
+            # visivel de onde vem o gasto.
+            "thinking_tokens": uso.get("thoughtsTokenCount"),
+        })
         partes = d["candidates"][0]["content"]["parts"]
         texto = "".join(p.get("text", "") for p in partes)
     except (KeyError, IndexError):
