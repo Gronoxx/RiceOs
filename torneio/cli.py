@@ -109,9 +109,14 @@ def cmd_briefing(args: list[str]) -> int:
 
 # ── ciclo ────────────────────────────────────────────────────────────────────
 
-def rodada(e: T.Estado, nome_fase: str, sub: str, template: str,
-           campos: dict) -> dict[str, str]:
-    """Consulta todos os jurados numa fase e devolve as respostas."""
+def rodada(e: T.Estado, nome_fase: str, sub: str,
+           montar) -> dict[str, str]:
+    """Consulta todos os jurados numa fase e devolve as respostas.
+
+    `montar(nome)` devolve o prompt daquele jurado — texto simples ou lista de
+    mensagens. Cada um recebe algo diferente: a propria proposta vai no
+    historico da conversa, e so' as dos OUTROS vem no corpo da mensagem.
+    """
     e.fase = nome_fase
     T.gravar(e)
     respostas: dict[str, str] = {}
@@ -123,7 +128,7 @@ def rodada(e: T.Estado, nome_fase: str, sub: str, template: str,
             print(f"  {DIM}{nome}: ja' respondido, reaproveitando{RESET}")
             continue
         print(f"  {nome}…", end=" ", flush=True)
-        texto = T.consultar(e, nome, T.modelo(template, **campos), destino)
+        texto = T.consultar(e, nome, montar(nome), destino)
         print(f"{GREEN}ok{RESET} ({len(texto)} car.)")
         respostas[nome] = texto
     return respostas
@@ -133,28 +138,46 @@ def executar(e: T.Estado) -> int:
     briefing = (e.pasta / "00-briefing.md").read_text()
 
     print(f"\n{BOLD}round 1{RESET} — cada jurado responde sozinho")
-    r1 = rodada(e, "ROUND_1", "r1", "r1.md", {"briefing": briefing})
+    r1 = rodada(e, "ROUND_1", "r1",
+                lambda _n: T.modelo("r1.md", briefing=briefing))
 
     anteriores, n_sintese = r1, max(1, min(2, e.rounds))
     for i in range(n_sintese):
         fase = "ROUND_2" if i == 0 else "ROUND_2_1"
         sub = "r2" if i == 0 else "r21"
-        print(f"\n{BOLD}{fase.lower().replace('_', ' ')}{RESET} — sintese anonima")
-        texto, mapa = T.anonimizar(anteriores, f"{e.ident}:{sub}")
-        T.registrar(e, "anonimato", rodada=sub, mapa=mapa)
-        anteriores = rodada(e, fase, sub, "r2.md",
-                            {"briefing": briefing, "respostas": texto})
+        print(f"\n{BOLD}{fase.lower().replace('_', ' ')}{RESET} — sintese")
+
+        # Um mapa por jurado: cada um ve' as propostas dos OUTROS, e a ordem
+        # embaralhada e' semeada por (decisao, rodada, quem le'), entao dois
+        # jurados nao veem a mesma sequencia — o que impede combinar etiquetas
+        # entre eles se um dia forem confrontados.
+        mapas = {}
+        passadas = dict(anteriores)
+
+        def montar(nome, _b=briefing, _p=passadas, _s=sub):
+            texto, mapa = T.anonimizar(_p, f"{e.ident}:{_s}:{nome}", exceto=nome)
+            mapas[nome] = mapa
+            return T.conversa(T.modelo("r1.md", briefing=_b), _p.get(nome, ""),
+                              T.modelo("r2.md", respostas=texto))
+
+        anteriores = rodada(e, fase, sub, montar)
+        T.registrar(e, "anonimato", rodada=sub, mapas=mapas)
 
     print(f"\n{BOLD}votacao{RESET}")
-    texto, mapa = T.anonimizar(anteriores, f"{e.ident}:voto")
-    T.registrar(e, "anonimato", rodada="voto", mapa=mapa)
-    votos = rodada(e, "VOTACAO", "voto", "votacao.md",
-                   {"briefing": briefing, "respostas": texto})
+    mapas_voto = {}
+    finais = dict(anteriores)
 
-    vencedor, contagem = T.apurar(votos, mapa)
+    def montar_voto(nome, _b=briefing, _p=finais):
+        texto, mapa = T.anonimizar(_p, f"{e.ident}:voto:{nome}", exceto=nome)
+        mapas_voto[nome] = mapa
+        return T.conversa(T.modelo("r1.md", briefing=_b), _p.get(nome, ""),
+                          T.modelo("votacao.md", respostas=texto))
+
+    votos = rodada(e, "VOTACAO", "voto", montar_voto)
+    T.registrar(e, "anonimato", rodada="voto", mapas=mapas_voto)
+
+    vencedor, contagem = T.apurar(votos, mapas_voto)
     if not vencedor:
-        # Todos votaram NOVA ou nenhum seguiu o formato. Nao ha' o que
-        # detalhar, e escolher por conta propria seria inventar consenso.
         e.fase = "ABORTADO"
         e.motivo_aborto = "votacao sem vencedor apurado"
         T.gravar(e)
@@ -163,9 +186,19 @@ def executar(e: T.Estado) -> int:
         return erro("votacao nao produziu vencedor — veja voto/*.md")
 
     e.vencedora = vencedor
-    T.registrar(e, "apuracao", vencedor=vencedor, contagem=contagem)
+    empate = T.houve_empate(contagem)
+    T.registrar(e, "apuracao", vencedor=vencedor, contagem=contagem,
+                empate=empate)
     print(f"  vencedora: {BOLD}{vencedor}{RESET} "
           f"{DIM}({', '.join(f'{k}={v}' for k, v in contagem.items())}){RESET}")
+    if empate:
+        # Nao aborta: um documento detalhado de uma boa proposta continua util.
+        # Mas quem for aprovar precisa saber que ele saiu de desempate, e nao
+        # de convergencia — a diferenca muda o peso da recomendacao.
+        print(f"  {YELLOW}EMPATE{RESET} — nenhuma proposta convenceu a maioria. "
+              f"A vencedora saiu de desempate,\n           "
+              f"nao de consenso. Vale ler os votos antes de aprovar.")
+        e.motivo_aborto = ""  # nao e' aborto, e' ressalva
 
     print(f"\n{BOLD}documento final{RESET}")
     e.fase = "FINAL"
@@ -181,7 +214,10 @@ def executar(e: T.Estado) -> int:
     e.fase = "AGUARDANDO_APROVACAO"
     T.gravar(e)
     T.notificar("Torneio concluido",
-                f"{e.ident}: FINAL.md pronto para aprovacao")
+                f"{e.ident}: FINAL.md pronto"
+                + (" — SEM consenso, decidido por desempate" if empate
+                   else " para aprovacao"),
+                "critical" if empate else "normal")
     print(f"\n{GREEN}pronto.{RESET} {e.pasta / 'FINAL.md'} "
           f"({len(final)} caracteres)")
     print(f"{DIM}nada foi escrito no DECISION_REGISTER — a aprovacao e' sua.{RESET}")

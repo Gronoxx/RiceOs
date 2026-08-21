@@ -103,7 +103,21 @@ def carregar_jurados() -> dict[str, Jurado]:
 
 # ── transportes ──────────────────────────────────────────────────────────────
 
-def _claude_cli(j: Jurado, prompt: str, sessao: str | None) -> tuple[str, str | None]:
+def _claude_cli(j: Jurado, prompt, sessao: str | None) -> tuple[str, str | None]:
+    # O `claude -p` recebe um texto so'. Quando ha' sessao viva, a propria
+    # resposta anterior JA' esta' no historico do processo — entao mandamos
+    # apenas a mensagem nova. Sem sessao, achatamos a conversa em texto para
+    # nao perder o que ele disse antes.
+    if isinstance(prompt, list):
+        if sessao:
+            prompt = prompt[-1]["content"]
+        else:
+            partes = []
+            for m in prompt:
+                papel = "Você respondeu antes:" if m["role"] == "assistant" else ""
+                partes.append((papel + "\n" + m["content"]).strip())
+            prompt = "\n\n---\n\n".join(partes)
+
     cmd = ["claude", "-p", prompt, "--model", j.modelo, "--output-format", "json"]
 
     # A trava de ferramentas nao e' zelo: este processo roda sozinho de
@@ -223,8 +237,16 @@ def _openai(j: Jurado, prompt: str) -> str:
                 definitiva=True)
         base = base.replace("{workspace}", ws)
 
-    corpo = {"model": j.modelo,
-             "messages": [{"role": "user", "content": prompt}]}
+    # `prompt` pode ser texto simples ou ja' uma lista de mensagens. A segunda
+    # forma existe para reproduzir a conversa do chat web: o jurado ve' a
+    # PROPRIA resposta no papel de assistant e as dos outros como mensagem
+    # nova, em vez de receber a propria de volta como texto anonimo.
+    #
+    # Efeito colateral que interessa: o prefixo da conversa fica estavel entre
+    # as rodadas, e provedor que cobra cache cobra menos por prefixo repetido.
+    mensagens = (prompt if isinstance(prompt, list)
+                 else [{"role": "user", "content": prompt}])
+    corpo = {"model": j.modelo, "messages": mensagens}
     corpo.update(j.extra)
 
     d = _http_json(base.rstrip("/") + "/chat/completions", corpo,
@@ -252,7 +274,13 @@ def _gemini(j: Jurado, prompt: str) -> str:
 
     url = ("https://generativelanguage.googleapis.com/v1beta/models/"
            f"{j.modelo}:generateContent")
-    corpo: dict = {"contents": [{"parts": [{"text": prompt}]}]}
+    if isinstance(prompt, list):
+        # O Gemini chama o papel do modelo de "model", nao "assistant".
+        contents = [{"role": "model" if m["role"] == "assistant" else "user",
+                     "parts": [{"text": m["content"]}]} for m in prompt]
+    else:
+        contents = [{"parts": [{"text": prompt}]}]
+    corpo: dict = {"contents": contents}
     if "thinking_level" in j.extra:
         corpo["generationConfig"] = {
             "thinkingConfig": {"thinkingLevel": j.extra["thinking_level"]}

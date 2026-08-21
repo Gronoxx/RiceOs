@@ -94,8 +94,16 @@ def notificar(titulo: str, corpo: str, urgencia: str = "normal") -> None:
 
 # ── anonimato ────────────────────────────────────────────────────────────────
 
-def anonimizar(respostas: dict[str, str], semente: str) -> tuple[str, dict]:
+def anonimizar(respostas: dict[str, str], semente: str,
+               exceto: str = "") -> tuple[str, dict]:
     """Junta as respostas sem autoria e em ordem embaralhada.
+
+    `exceto` deixa de fora o proprio autor. Isso NAO enfraquece o anonimato: o
+    jurado ve' a propria resposta no historico da conversa, no papel de
+    assistant, que e' exatamente o que acontece quando se cola as respostas
+    alheias num chat onde o modelo ja' respondeu. Reenvia-la tambem como texto
+    anonimo era duplicacao — e nem escondia nada, ja' que o modelo reconhece o
+    proprio texto.
 
     O embaralhamento e' semeado pelo identificador da decisao mais a rodada, e
     nao pelo relogio: assim a retomada reproduz a MESMA ordem que a execucao
@@ -105,7 +113,7 @@ def anonimizar(respostas: dict[str, str], semente: str) -> tuple[str, dict]:
     Devolve tambem o mapa etiqueta -> autor, que NAO vai para o prompt: fica no
     estado, para o log e para saber quem venceu no fim.
     """
-    autores = sorted(respostas)
+    autores = sorted(a for a in respostas if a != exceto)
     rng = random.Random(semente)
     rng.shuffle(autores)
 
@@ -117,24 +125,53 @@ def anonimizar(respostas: dict[str, str], semente: str) -> tuple[str, dict]:
     return "\n\n---\n\n".join(partes), mapa
 
 
-def apurar(votos: dict[str, str], mapa: dict) -> tuple[str, dict]:
-    """Conta os votos. Devolve (autor_vencedor, contagem por autor)."""
+def apurar(votos: dict[str, str],
+           mapas: dict[str, dict]) -> tuple[str, dict]:
+    """Conta os votos. Devolve (autor_vencedor, contagem por autor).
+
+    Cada jurado recebeu as propostas numa ordem propria, entao a etiqueta "A"
+    aponta para autores diferentes conforme quem votou — a apuracao usa o mapa
+    de QUEM votou, nunca um mapa global. Isso e' o que permite embaralhar por
+    leitor sem perder a contagem.
+    """
     contagem: dict[str, int] = {}
-    for texto in votos.values():
-        m = re.search(r"^\s*VOTO:\s*([A-H]|NOVA)\s*$", texto, re.M | re.I)
+    for eleitor, texto in votos.items():
+        m = re.search(r"^\s*VOTO:\s*([A-H]|MINHA|NOVA)\s*$", texto,
+                      re.M | re.I)
         if not m:
             continue
         escolha = m.group(1).upper()
         if escolha == "NOVA":
+            # Proposta nova nao concorre: ninguem mais a leu para poder
+            # compara-la. Ela fica no arquivo do voto, para leitura humana.
             continue
-        autor = mapa.get(escolha)
+        if escolha == "MINHA":
+            autor = eleitor
+        else:
+            autor = (mapas.get(eleitor) or {}).get(escolha)
         if autor:
             contagem[autor] = contagem.get(autor, 0) + 1
 
     if not contagem:
         return "", {}
-    vencedor = max(contagem, key=lambda a: contagem[a])
+    # Empate resolvido pelo nome, so' para ser deterministico entre execucoes.
+    vencedor = max(sorted(contagem), key=lambda a: contagem[a])
     return vencedor, contagem
+
+
+def houve_empate(contagem: dict) -> bool:
+    """Mais de um autor com a votacao maxima.
+
+    Numero impar de jurados evita empate em votacao BINARIA, mas nao aqui: com
+    tres propostas distintas, cada jurado pode votar num autor diferente e o
+    placar sai 1-1-1. Isso nao e' detalhe de contagem — significa que a
+    deliberacao NAO convergiu, e o documento final vai sair de uma proposta
+    escolhida por desempate, nao por consenso. Quem le' precisa saber disso.
+    """
+    if not contagem:
+        return False
+    topo = max(contagem.values())
+    return sum(1 for v in contagem.values() if v == topo) > 1
 
 
 # ── envio com disjuntor ──────────────────────────────────────────────────────
@@ -185,3 +222,20 @@ def modelo(nome: str, **campos) -> str:
     for chave, valor in campos.items():
         txt = txt.replace("{" + chave + "}", valor)
     return txt
+
+
+def conversa(briefing: str, propria: str, mensagem: str) -> list[dict]:
+    """Monta a rodada como continuacao da conversa anterior.
+
+    A ordem importa por dois motivos. Ela reproduz o que se faz a mao — colar
+    as respostas dos outros no chat onde aquele modelo ja' respondeu — e deixa
+    o PREFIXO estavel entre as rodadas, que e' o que os provedores cobram mais
+    barato quando ha' cache de prompt.
+    """
+    if not propria:
+        return [{"role": "user", "content": mensagem}]
+    return [
+        {"role": "user",      "content": briefing},
+        {"role": "assistant", "content": propria},
+        {"role": "user",      "content": mensagem},
+    ]
