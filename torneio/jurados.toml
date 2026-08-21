@@ -68,3 +68,37 @@ chave_env  = "OPENROUTER_API_KEY"
 # padrao documentado e' "allow". Com conteudo de tese em jogo, o padrao nao
 # serve.
 extra      = { provider = { data_collection = "deny" } }
+
+# ── alternativas gratuitas, caso o Qwen nao destrave ─────────────────────────
+# Promover com: torneio novo <ID> --jurados claude,gemini,glm
+#
+# O OpenRouter libera os modelos com sufixo `:free` sem cartao. Duas ressalvas
+# que valem saber antes de contar com eles:
+#
+# - `data_collection = "deny"` e' obrigatorio aqui pelo mesmo motivo do MiMo: o
+#   padrao documentado e' "allow", que roteia para provedores que treinam com o
+#   que voce manda. Com briefing de tese em jogo, o padrao nao serve. Alguns
+#   modelos `:free` SO' existem em provedores que coletam — nesse caso o pedido
+#   falha em vez de vazar, que e' o comportamento correto.
+# - Cota diaria por conta, na casa de dezenas de requisicoes. Cinco por noite
+#   cabe com folga.
+
+[[jurado]]
+nome        = "glm"
+transporte  = "openai"
+modelo      = "z-ai/glm-5.2:free"
+titular     = false
+base_url    = "https://openrouter.ai/api/v1"
+chave_env   = "OPENROUTER_API_KEY"
+alternativa = "z-ai/glm-5.2"
+extra       = { provider = { data_collection = "deny" } }
+
+[[jurado]]
+nome        = "nemotron"
+transporte  = "openai"
+# 550B parametros e 1M de contexto, de graca. E' o mais capaz da lista gratuita.
+modelo      = "nvidia/nemotron-3-ultra-550b-a55b:free"
+titular     = false
+base_url    = "https://openrouter.ai/api/v1"
+chave_env   = "OPENROUTER_API_KEY"
+extra       = { provider = { data_collection = "deny" } }
