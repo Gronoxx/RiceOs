@@ -163,42 +163,78 @@ def executar(e: T.Estado) -> int:
         anteriores = rodada(e, fase, sub, montar)
         T.registrar(e, "anonimato", rodada=sub, mapas=mapas)
 
-    print(f"\n{BOLD}votacao{RESET}")
-    mapas_voto = {}
-    finais = dict(anteriores)
+    # ── votacao, com desempate ──────────────────────────────────────────────
+    # Empate 1-1-1 e' raro mas possivel, e significa que a deliberacao nao
+    # convergiu. Em vez de escolher no criterio de desempate — que e'
+    # arbitrario e produziria um documento final sem respaldo —, roda mais uma
+    # sintese: os jurados leem as propostas de novo, agora sabendo que ninguem
+    # convenceu, e votam outra vez.
+    #
+    # O teto de duas tentativas existe porque a terceira nao traria informacao
+    # nova: se dois rounds extras nao moveram ninguem, as posicoes estao
+    # firmes, e ai' o desempate registrado e' a resposta honesta.
+    MAX_DESEMPATES = 2
+    vencedor = ""
+    contagem: dict = {}
+    empate = False
 
-    def montar_voto(nome, _b=briefing, _p=finais):
-        texto, mapa = T.anonimizar(_p, f"{e.ident}:voto:{nome}", exceto=nome)
-        mapas_voto[nome] = mapa
-        return T.conversa(T.modelo("r1.md", briefing=_b), _p.get(nome, ""),
-                          T.modelo("votacao.md", respostas=texto))
+    for tentativa in range(MAX_DESEMPATES + 1):
+        rotulo = "votacao" if tentativa == 0 else f"votacao (desempate {tentativa})"
+        sufixo = "" if tentativa == 0 else f"{tentativa}"
+        print(f"\n{BOLD}{rotulo}{RESET}")
 
-    votos = rodada(e, "VOTACAO", "voto", montar_voto)
-    T.registrar(e, "anonimato", rodada="voto", mapas=mapas_voto)
+        mapas_voto = {}
+        finais = dict(anteriores)
 
-    vencedor, contagem = T.apurar(votos, mapas_voto)
-    if not vencedor:
-        e.fase = "ABORTADO"
-        e.motivo_aborto = "votacao sem vencedor apurado"
-        T.gravar(e)
-        T.notificar("Torneio sem vencedor", f"{e.ident}: ninguem convergiu",
-                    "critical")
-        return erro("votacao nao produziu vencedor — veja voto/*.md")
+        def montar_voto(nome, _b=briefing, _p=finais, _t=tentativa):
+            texto, mapa = T.anonimizar(_p, f"{e.ident}:voto{_t}:{nome}", exceto=nome)
+            mapas_voto[nome] = mapa
+            return T.conversa(T.modelo("r1.md", briefing=_b), _p.get(nome, ""),
+                              T.modelo("votacao.md", respostas=texto))
+
+        votos = rodada(e, "VOTACAO", "voto" + sufixo, montar_voto)
+        T.registrar(e, "anonimato", rodada="voto" + sufixo, mapas=mapas_voto)
+
+        vencedor, contagem = T.apurar(votos, mapas_voto)
+        if not vencedor:
+            e.fase = "ABORTADO"
+            e.motivo_aborto = "votacao sem vencedor apurado"
+            T.gravar(e)
+            T.notificar("Torneio sem vencedor", f"{e.ident}: ninguem convergiu",
+                        "critical")
+            return erro("votacao nao produziu vencedor — veja voto*/*.md")
+
+        empate = T.houve_empate(contagem)
+        placar = ", ".join(f"{k}={v}" for k, v in sorted(contagem.items()))
+        if not empate:
+            print(f"  vencedora: {BOLD}{vencedor}{RESET} {DIM}({placar}){RESET}")
+            break
+
+        T.registrar(e, "empate", tentativa=tentativa, contagem=contagem)
+        if tentativa < MAX_DESEMPATES:
+            print(f"  {YELLOW}empate{RESET} {DIM}({placar}){RESET} — "
+                  f"mais uma sintese antes de votar de novo")
+            # Sintese extra: as posicoes voltam a se misturar antes da proxima
+            # votacao. Sem isso, revotar sobre o mesmo texto so' repetiria o
+            # mesmo placar.
+            extra = f"r2d{tentativa + 1}"
+            passadas = dict(anteriores)
+
+            def montar_extra(nome, _b=briefing, _p=passadas, _s=extra):
+                texto, _m = T.anonimizar(_p, f"{e.ident}:{_s}:{nome}", exceto=nome)
+                return T.conversa(T.modelo("r1.md", briefing=_b), _p.get(nome, ""),
+                                  T.modelo("r2.md", respostas=texto))
+
+            anteriores = rodada(e, "ROUND_2_1", extra, montar_extra)
+        else:
+            print(f"  {YELLOW}empate persistente{RESET} {DIM}({placar}){RESET} — "
+                  f"as posicoes estao firmes.\n           "
+                  f"Seguindo com {vencedor} por desempate. Vale ler os votos "
+                  f"antes de aprovar.")
 
     e.vencedora = vencedor
-    empate = T.houve_empate(contagem)
     T.registrar(e, "apuracao", vencedor=vencedor, contagem=contagem,
                 empate=empate)
-    print(f"  vencedora: {BOLD}{vencedor}{RESET} "
-          f"{DIM}({', '.join(f'{k}={v}' for k, v in contagem.items())}){RESET}")
-    if empate:
-        # Nao aborta: um documento detalhado de uma boa proposta continua util.
-        # Mas quem for aprovar precisa saber que ele saiu de desempate, e nao
-        # de convergencia — a diferenca muda o peso da recomendacao.
-        print(f"  {YELLOW}EMPATE{RESET} — nenhuma proposta convenceu a maioria. "
-              f"A vencedora saiu de desempate,\n           "
-              f"nao de consenso. Vale ler os votos antes de aprovar.")
-        e.motivo_aborto = ""  # nao e' aborto, e' ressalva
 
     print(f"\n{BOLD}documento final{RESET}")
     e.fase = "FINAL"
