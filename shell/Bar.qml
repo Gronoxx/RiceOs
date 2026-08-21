@@ -99,6 +99,17 @@ PanelWindow {
                     TrayModule {}
                 }
 
+                // A tese vem ANTES do SysMon de propósito. Encostada nos números
+                // de CPU e GPU, a contagem de decisões leria como mais uma
+                // métrica de máquina; separada, ela lê como o que é — estado do
+                // trabalho, não do hardware.
+                Capsule {
+                    Layout.alignment: Qt.AlignVCenter
+                    interactive: true
+                    visible: tese.dados !== null
+                    ThesisModule { id: tese }
+                }
+
                 Capsule {
                     Layout.alignment: Qt.AlignVCenter
                     interactive: true

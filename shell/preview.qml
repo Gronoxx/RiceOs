@@ -83,6 +83,35 @@ ShellRoot {
                 }
             }
 
+            // Estados que so' existem sob o mouse. O rice-shot fotografa a
+            // composicao real em layer-shell, mas nao move ponteiro — entao
+            // dica de ferramenta e' aqui que se confere.
+            Text {
+                text: "dica do modulo da tese, forcada visivel:"
+                color: Theme.fgDim
+                font.family: Theme.fontUI
+                font.pixelSize: Theme.fontSize - 1
+            }
+
+            Item {
+                Layout.preferredHeight: 200
+                Layout.fillWidth: true
+
+                Capsule {
+                    id: capTese
+                    x: 60
+                    y: 0
+                    ThesisModule { id: teseDemo }
+                }
+
+                ToolTipBubble {
+                    parent: capTese
+                    bubbleVisible: true
+                    maxWidth: 320
+                    text: teseDemo.dica
+                }
+            }
+
             Item { Layout.fillHeight: true; Layout.fillWidth: true }
         }
     }

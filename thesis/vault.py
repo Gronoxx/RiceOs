@@ -49,6 +49,8 @@ class Decision:
     priority: str | None
     section: str
     done: bool
+    opened_at: int | None = None   # epoch da primeira aparicao no historico
+    age_days: int | None = None
 
     @property
     def handle(self) -> str:
@@ -66,6 +68,8 @@ class VaultState:
     mobility: list[dict] = field(default_factory=list)
     last_session: str | None = None
     last_session_age_days: int | None = None
+    decisions_age_is_floor: bool = False
+    oldest_open: dict | None = None
     errors: list[str] = field(default_factory=list)
 
     @property
@@ -128,6 +132,78 @@ def find_priority(cells: list[str]) -> str | None:
     return None
 
 
+def _table_ids(text: str) -> set[tuple[str, str]]:
+    """(ident, secao) de cada linha de tabela que carrega marcador de status."""
+    found: set[tuple[str, str]] = set()
+    section = ""
+    for raw in text.splitlines():
+        if raw.startswith("#"):
+            section = raw.lstrip("#").strip()
+            continue
+        cells = split_row(raw)
+        if len(cells) < 3 or marker_column(cells) is None:
+            continue
+        match = ID_RE.match(cells[0])
+        found.add(((match.group(1) if match else cells[0][:16]), section))
+    return found
+
+
+def first_seen(path: Path, wanted: set[tuple[str, str]]) -> tuple[dict, int | None]:
+    """
+    Epoch em que cada (ident, secao) apareceu pela primeira vez no historico.
+
+    Por que nao o mtime nem a data do ultimo commit do arquivo: os dois medem
+    "quando o ARQUIVO foi tocado" e zeram assim que alguem fecha qualquer item.
+    Em 20/08/2026 tres decisoes foram ratificadas e o contador caiu de 143 para
+    0 — justamente no dia em que o trabalho de fechamento comecou. O que o
+    alarme precisa dizer e' ha quanto tempo a DECISAO MAIS ANTIGA espera, e isso
+    nao muda porque uma outra decisao foi fechada.
+
+    Varre do commit mais antigo para o mais novo e sai assim que todos os itens
+    procurados ja apareceram — na pratica o primeiro commit resolve quase tudo.
+    """
+    try:
+        rel = str(path.relative_to(VAULT))
+    except ValueError:
+        return {}, None
+
+    try:
+        log = subprocess.run(
+            ["git", "-C", str(VAULT), "log", "--reverse", "--format=%H %ct", "--", rel],
+            capture_output=True, text=True, timeout=30,
+        ).stdout.strip().splitlines()
+    except (subprocess.SubprocessError, OSError):
+        return {}, None
+
+    seen: dict[tuple[str, str], int] = {}
+    oldest_stamp: int | None = None
+
+    for entry in log:
+        parts = entry.split()
+        if len(parts) != 2:
+            continue
+        sha = parts[0]
+        try:
+            stamp = int(parts[1])
+        except ValueError:
+            continue
+        if oldest_stamp is None:
+            oldest_stamp = stamp
+        try:
+            blob = subprocess.run(
+                ["git", "-C", str(VAULT), "show", f"{sha}:{rel}"],
+                capture_output=True, text=True, timeout=30,
+            ).stdout
+        except (subprocess.SubprocessError, OSError):
+            continue
+        for key in _table_ids(blob):
+            seen.setdefault(key, stamp)
+        if wanted and wanted <= seen.keys():
+            break
+
+    return seen, oldest_stamp
+
+
 # ── fontes ───────────────────────────────────────────────────────────────
 
 def read_decisions(state: VaultState) -> None:
@@ -172,7 +248,34 @@ def read_decisions(state: VaultState) -> None:
         state.errors.append("DECISION_REGISTER.md sem linhas reconhecíveis")
         return
 
-    state.decisions_age_days = git_age_days(path)
+    wanted = {(d.ident, d.section) for d in state.decisions}
+    ages, oldest_stamp = first_seen(path, wanted)
+    now = datetime.now()
+
+    for d in state.decisions:
+        stamp = ages.get((d.ident, d.section))
+        if stamp is not None:
+            d.opened_at = stamp
+            d.age_days = (now - datetime.fromtimestamp(stamp)).days
+
+    aged = [d for d in state.open_decisions if d.age_days is not None]
+    if aged:
+        eldest = max(aged, key=lambda d: d.age_days or 0)
+        state.decisions_age_days = eldest.age_days
+        state.oldest_open = {
+            "id": eldest.handle,
+            "texto": eldest.text[:90],
+            "prioridade": eldest.priority,
+            "dias": eldest.age_days,
+        }
+        # Piso, nao valor exato: o historico do vault comeca num squash de
+        # ~1000 snapshots (30/03/2026), que achatou tudo que veio antes.
+        state.decisions_age_is_floor = (
+            oldest_stamp is not None and eldest.opened_at == oldest_stamp
+        )
+    else:
+        # Sem datacao possivel: travessao, nunca zero.
+        state.decisions_age_days = None
 
 
 def read_applications(state: VaultState) -> None:

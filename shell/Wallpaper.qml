@@ -36,7 +36,18 @@ PanelWindow {
     // ── pausa automatica ─────────────────────────────────────────────────
     // Sem isto, o shader disputaria GPU com o jogo em tela cheia — que e'
     // exatamente quando ninguem esta olhando para o fundo.
+    //
+    // A tela cheia cobre o caso obvio, mas nao o jogo em janela nem uma
+    // renderizacao pesada em segundo plano. Para esses vale a carga medida:
+    // `SysStats.gpuOcupada` ja' vem com histerese de 70/55 e contagem em
+    // amostras, entao nao pisca no limiar.
+    //
+    // Honestidade sobre a economia: com o teto de 30fps o shader ja' custa
+    // apenas 3-7% de GPU, entao isto economiza pouco. O ganho maior foi outro —
+    // mover a leitura para um singleton acabou com o `nvidia-smi` duplicado por
+    // monitor, que existia porque a barra e' instanciada uma vez por tela.
     readonly property bool occluded: {
+        if (SysStats.gpuOcupada) return true;
         if (!Hyprland.focusedWorkspace) return false;
         return Hyprland.focusedWorkspace.hasFullscreen;
     }

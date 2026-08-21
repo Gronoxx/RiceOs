@@ -82,6 +82,22 @@ def build() -> dict:
 
     nearest = deadlines[0] if deadlines else None
 
+    # Lista para o painel: urgência = prioridade primeiro, idade como desempate.
+    rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
+    items = [
+        {
+            "id": d.handle,
+            "texto": d.text,
+            "prioridade": d.priority,
+            "dias": d.age_days,
+            "secao": d.section,
+        }
+        for d in sorted(
+            opened,
+            key=lambda d: (rank.get(d.priority or "", 9), -(d.age_days or 0)),
+        )
+    ]
+
     return {
         "gerado_em": datetime.now().isoformat(timespec="seconds"),
         "ok": not state.errors,
@@ -93,8 +109,14 @@ def build() -> dict:
             "abertas": len(opened) if state.decisions else None,
             "fechadas": (len(state.decisions) - len(opened)) if state.decisions else None,
             "idade_dias": state.decisions_age_days,
+            # A idade vem da primeira aparição do item no histórico, não do
+            # mtime nem do último commit do arquivo — senão zera no dia em que
+            # alguém finalmente fecha alguma coisa.
+            "idade_e_piso": state.decisions_age_is_floor,
+            "mais_antiga": state.oldest_open,
             "por_prioridade": by_priority or None,
             "criticas_abertas": by_priority.get("CRITICAL"),
+            "itens": items,
         },
 
         "candidaturas": {
