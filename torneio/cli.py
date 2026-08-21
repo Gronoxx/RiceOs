@@ -8,6 +8,7 @@
     torneio estado [<ID>]
     torneio jurados            quem joga e se a chave existe
     torneio testar [jurado]    manda uma pergunta real e ve se responde
+    torneio host <jurado> <url>  troca o endpoint (o QwenCloud tem um por conta)
     torneio noturno            (o que o timer chama)
 
 O sistema entrega FINAL.md e PARA. Nada entra no DECISION_REGISTER sem ato
@@ -432,8 +433,59 @@ def cmd_testar(args: list[str]) -> int:
     return 0
 
 
+
+def cmd_host(args: list[str]) -> int:
+    """Troca o endpoint de um jurado sem editar o TOML a mao.
+
+        torneio host qwen https://ws-xxxx.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1
+
+    Existe porque o endereco de alguns provedores e' por conta — o QwenCloud
+    mostra um "API Host" proprio no dialogo de criacao da chave, e nao ha' como
+    descobri-lo de fora.
+    """
+    if len(args) < 2:
+        print("uso: torneio host <jurado> <base_url>")
+        print()
+        print("  O QwenCloud mostra o endereco como 'API Host' na tela em que a")
+        print("  chave foi criada. Se o valor terminar em /v1, cole assim mesmo;")
+        print("  se terminar no dominio, acrescente /compatible-mode/v1.")
+        return 1
+
+    nome, url = args[0], args[1].rstrip("/")
+    caminho = Path(__file__).parent / "jurados.toml"
+    texto = caminho.read_text()
+
+    # Edicao cirurgica: acha o bloco do jurado e troca so' a linha do base_url,
+    # preservando comentarios. Reescrever o arquivo por tomllib+dump perderia
+    # todos eles, e os comentarios aqui carregam o porque de cada escolha.
+    marca = f'nome        = "{nome}"'
+    if marca not in texto:
+        marca = f'nome       = "{nome}"'
+    if marca not in texto:
+        return erro(f"jurado {nome!r} nao existe em jurados.toml")
+
+    ini = texto.index(marca)
+    fim = texto.find("\n[[jurado]]", ini)
+    fim = len(texto) if fim == -1 else fim
+    bloco = texto[ini:fim]
+
+    linhas = bloco.split("\n")
+    trocou = False
+    for i, l in enumerate(linhas):
+        if l.strip().startswith("base_url"):
+            linhas[i] = f'base_url   = "{url}"'
+            trocou = True
+            break
+    if not trocou:
+        linhas.insert(1, f'base_url   = "{url}"')
+
+    caminho.write_text(texto[:ini] + "\n".join(linhas) + texto[fim:])
+    print(f"{GREEN}{nome}{RESET} agora usa {DIM}{url}{RESET}")
+    print(f"Confira com: {BOLD}torneio testar {nome}{RESET}")
+    return 0
+
 COMANDOS = {"novo": cmd_novo, "briefing": cmd_briefing, "rodar": cmd_rodar,
-            "retomar": cmd_retomar, "estado": cmd_estado, "jurados": cmd_jurados, "noturno": cmd_noturno, "testar": cmd_testar}
+            "retomar": cmd_retomar, "estado": cmd_estado, "jurados": cmd_jurados, "noturno": cmd_noturno, "testar": cmd_testar, "host": cmd_host}
 
 
 def main() -> int:
