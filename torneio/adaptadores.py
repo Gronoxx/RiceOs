@@ -1,0 +1,225 @@
+"""Transporte ate cada jurado.
+
+O orquestrador nao sabe como a resposta chegou: ele chama
+`enviar(jurado, prompt)` e recebe texto ou uma `Falha`. E' isso que permite
+trocar de jurado editando `jurados.toml` em vez de mexer em codigo.
+
+Falha de API chega como codigo HTTP, nao como texto na tela — o que deixa o
+disjuntor distinguir cota esgotada (nao adianta insistir) de erro transitorio.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import tomllib
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from pathlib import Path
+
+BASE = Path(__file__).parent
+JURADOS = BASE / "jurados.toml"
+VAULT = Path.home() / "vault"
+
+TIMEOUT = 600  # 10 min: raciocinio estendido em briefing longo demora mesmo.
+
+# Tudo que possa alterar estado, dentro ou fora da maquina. A lista e' explicita
+# em vez de "tudo menos X" porque um nome novo do harness deve chegar bloqueado
+# por omissao, nao liberado.
+BLOQUEADAS = " ".join([
+    "Write", "Edit", "NotebookEdit",              # escrita em disco
+    "Bash", "BashOutput", "KillShell",            # execucao
+    "Task", "Workflow", "Skill", "SlashCommand",  # delegam a agentes com outra politica
+    "ToolSearch",                                 # carregaria as diferidas
+    "WebFetch", "WebSearch", "Artifact",          # saida para a rede
+    "CronCreate", "CronDelete", "CronList",       # persistencia de tarefas
+    "RemoteTrigger", "SendMessage", "PushNotification", "ScheduleWakeup",
+    "DesignSync", "EnterWorktree", "ExitWorktree",
+    "Monitor", "TaskOutput", "TaskStop", "ReportFindings", "ListAgents",
+])
+
+
+class Falha(Exception):
+    """Envio nao produziu resposta utilizavel."""
+
+    def __init__(self, mensagem: str, definitiva: bool = False):
+        super().__init__(mensagem)
+        # `definitiva` distingue "nao adianta tentar de novo" (cota, chave
+        # invalida, modelo inexistente) de "pode ser transitorio" (rede, 5xx).
+        # O disjuntor aborta na hora quando e' definitiva.
+        self.definitiva = definitiva
+
+
+@dataclass
+class Jurado:
+    nome: str
+    transporte: str
+    modelo: str
+    titular: bool = True
+    acesso_repo: bool = False
+    ferramentas: str = ""
+    base_url: str = ""
+    chave_env: str = ""
+    extra: dict = field(default_factory=dict)
+
+
+def carregar_jurados() -> dict[str, Jurado]:
+    with JURADOS.open("rb") as fh:
+        dados = tomllib.load(fh)
+    return {j["nome"]: Jurado(**j) for j in dados.get("jurado", [])}
+
+
+# ── transportes ──────────────────────────────────────────────────────────────
+
+def _claude_cli(j: Jurado, prompt: str, sessao: str | None) -> tuple[str, str | None]:
+    cmd = ["claude", "-p", prompt, "--model", j.modelo, "--output-format", "json"]
+
+    # A trava de ferramentas nao e' zelo: este processo roda sozinho de
+    # madrugada dentro de um repositorio com 172 commits de trabalho. Le tudo,
+    # escreve nada — condicao 4 do ADR-021.
+    #
+    # Foram precisas TRES camadas, e a descoberta de cada uma veio de testar:
+    #
+    # 1. `--allowed-tools` sozinho NAO basta. Com so' ele, o Write continua
+    #    carregado e a tentativa de escrita chega a acontecer — o que a barra
+    #    foi o sistema de permissoes por a sessao ser nao-interativa. Depender
+    #    disso e' depender de um detalhe do harness, nao de uma trava.
+    #
+    # 2. `--disallowed-tools` tira Write/Edit/Bash da sessao de fato. Mas com
+    #    apenas as duas primeiras camadas, uma consulta de teste listou **26
+    #    ferramentas MCP do GitHub carregadas**, incluindo
+    #    `create_or_update_file`, `create_pull_request` e `create_repository`.
+    #    Um jurado de madrugada poderia escrever no repositorio remoto da tese.
+    #
+    # 3. `--strict-mcp-config` com config vazia fecha isso. So' entao a sessao
+    #    respondeu "Glob, Grep, Read — sao so' essas tres".
+    #
+    # ToolSearch tambem esta na lista de bloqueio de proposito: sem ele, nao ha'
+    # como carregar nenhuma ferramenta diferida.
+    if j.ferramentas:
+        cmd += ["--allowed-tools", j.ferramentas]
+    cmd += ["--disallowed-tools", BLOQUEADAS,
+            "--mcp-config", '{"mcpServers":{}}', "--strict-mcp-config"]
+
+    # Reusar a sessao entre rounds evita recarregar o repositorio a cada
+    # chamada. Medido: uma pergunta trivial custou 18.816 tokens de cache
+    # creation so' para montar o contexto. Cinco rounds sem reuso pagam isso
+    # cinco vezes.
+    if sessao:
+        cmd += ["--resume", sessao]
+
+    cwd = VAULT if j.acesso_repo else Path.home()
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True,
+                           timeout=TIMEOUT, cwd=str(cwd))
+    except subprocess.TimeoutExpired:
+        raise Falha(f"{j.nome}: estourou {TIMEOUT}s sem responder")
+    except FileNotFoundError:
+        raise Falha("comando `claude` nao encontrado no PATH", definitiva=True)
+
+    if r.returncode != 0:
+        raise Falha(f"{j.nome}: claude saiu com codigo {r.returncode}: "
+                    f"{r.stderr.strip()[:300]}")
+    try:
+        d = json.loads(r.stdout)
+    except json.JSONDecodeError:
+        raise Falha(f"{j.nome}: saida nao era JSON: {r.stdout.strip()[:300]}")
+
+    if d.get("is_error"):
+        raise Falha(f"{j.nome}: {str(d.get('result'))[:300]}")
+
+    texto = d.get("result") or ""
+    if not texto.strip():
+        raise Falha(f"{j.nome}: resposta vazia")
+    return texto, d.get("session_id")
+
+
+def _http_json(url: str, corpo: dict, cabecalhos: dict, nome: str) -> dict:
+    dados = json.dumps(corpo).encode()
+    req = urllib.request.Request(url, data=dados, headers=cabecalhos, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+            return json.loads(resp.read().decode())
+    except urllib.error.HTTPError as e:
+        detalhe = e.read().decode(errors="replace")[:300]
+        # 401/403 = credencial; 402/429 = cota. Insistir em qualquer um deles
+        # so' gasta tentativa — e, no caso de cota, chama atencao a' toa.
+        definitiva = e.code in (401, 402, 403, 404, 429)
+        raise Falha(f"{nome}: HTTP {e.code} — {detalhe}", definitiva=definitiva)
+    except urllib.error.URLError as e:
+        raise Falha(f"{nome}: rede indisponivel ({e.reason})")
+    except json.JSONDecodeError:
+        raise Falha(f"{nome}: resposta nao era JSON")
+
+
+def _openai(j: Jurado, prompt: str) -> str:
+    chave = os.environ.get(j.chave_env, "")
+    if not chave:
+        raise Falha(f"{j.nome}: variavel {j.chave_env} nao definida",
+                    definitiva=True)
+
+    corpo = {"model": j.modelo,
+             "messages": [{"role": "user", "content": prompt}]}
+    corpo.update(j.extra)
+
+    d = _http_json(j.base_url.rstrip("/") + "/chat/completions", corpo,
+                   {"Content-Type": "application/json",
+                    "Authorization": f"Bearer {chave}"}, j.nome)
+
+    try:
+        texto = d["choices"][0]["message"]["content"]
+    except (KeyError, IndexError):
+        raise Falha(f"{j.nome}: formato inesperado — {json.dumps(d)[:300]}")
+    if not (texto or "").strip():
+        raise Falha(f"{j.nome}: resposta vazia")
+    return texto
+
+
+def _gemini(j: Jurado, prompt: str) -> str:
+    chave = os.environ.get(j.chave_env, "")
+    if not chave:
+        raise Falha(f"{j.nome}: variavel {j.chave_env} nao definida",
+                    definitiva=True)
+
+    url = ("https://generativelanguage.googleapis.com/v1beta/models/"
+           f"{j.modelo}:generateContent")
+    corpo: dict = {"contents": [{"parts": [{"text": prompt}]}]}
+    if "thinking_level" in j.extra:
+        corpo["generationConfig"] = {
+            "thinkingConfig": {"thinkingLevel": j.extra["thinking_level"]}
+        }
+
+    d = _http_json(url, corpo,
+                   {"Content-Type": "application/json",
+                    "x-goog-api-key": chave}, j.nome)
+
+    try:
+        partes = d["candidates"][0]["content"]["parts"]
+        texto = "".join(p.get("text", "") for p in partes)
+    except (KeyError, IndexError):
+        # Resposta bloqueada por filtro de seguranca chega com esta forma, e
+        # confundi-la com erro de rede faria o disjuntor insistir a' toa.
+        motivo = d.get("promptFeedback", {}).get("blockReason")
+        if motivo:
+            raise Falha(f"{j.nome}: bloqueado ({motivo})", definitiva=True)
+        raise Falha(f"{j.nome}: formato inesperado — {json.dumps(d)[:300]}")
+    if not texto.strip():
+        raise Falha(f"{j.nome}: resposta vazia")
+    return texto
+
+
+# ── interface unica ──────────────────────────────────────────────────────────
+
+def enviar(j: Jurado, prompt: str,
+           sessao: str | None = None) -> tuple[str, str | None]:
+    """Devolve (resposta, nova_sessao). `nova_sessao` so' existe no Claude."""
+    if j.transporte == "claude-cli":
+        return _claude_cli(j, prompt, sessao)
+    if j.transporte == "openai":
+        return _openai(j, prompt), None
+    if j.transporte == "gemini":
+        return _gemini(j, prompt), None
+    raise Falha(f"{j.nome}: transporte desconhecido {j.transporte!r}",
+                definitiva=True)

@@ -1,0 +1,55 @@
+# O que nao pode sair do repositorio.
+#
+# Este arquivo E' a fronteira de privacidade do sistema — a condicao 2 do
+# ADR-021. Mudar uma linha aqui muda o que sai da maquina, entao mude com esse
+# peso e confira com `torneio briefing <ID> --so-preview` depois.
+#
+# A regra de ouro para julgar se algo deve entrar nesta lista: o briefing
+# sanitizado tem de ser tao apresentavel quanto um resumo de seminario. Se nao
+# for, a sanitizacao falhou e o item volta para o Claude.
+
+[marcadores]
+# Blocos assim marcados no vault sao removidos inteiros, com o conteudo entre
+# eles. Serve para trechos que nao dao para anonimizar por regex.
+inicio = "<!-- NAO-EXPORTAR -->"
+fim    = "<!-- /NAO-EXPORTAR -->"
+
+[substituicoes]
+# Regex -> texto de troca. Aplicadas em ordem, sempre.
+#
+# Caminhos locais primeiro: revelam nome de usuario, estrutura de disco e, por
+# tabela, o nome do repositorio.
+'/home/[a-zA-Z0-9_.-]+' = "~"
+'~/vault'  = "o repositorio"
+
+# Identificadores de processo e protocolo (formato CNJ e variantes).
+'\b[0-9]{7}-[0-9]{2}\.[0-9]{4}\.[0-9]\.[0-9]{2}\.[0-9]{4}\b' = "[PROCESSO]"
+'\b[0-9]{5}\.[0-9]{6}/[0-9]{4}-[0-9]{2}\b'                   = "[PROTOCOLO]"
+
+# Contato direto.
+'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b' = "[EMAIL]"
+'\+?55\s*\(?[0-9]{2}\)?\s*9?[0-9]{4}[- ]?[0-9]{4}'   = "[TELEFONE]"
+
+# Links internos do Obsidian: revelam a arvore do vault sem acrescentar nada
+# ao entendimento do problema.
+'\[\[([^\]|]+\|)?([^\]]+)\]\]' = "\\2"
+
+[nomes]
+# Substituidos por papel. Preencher com os nomes reais que aparecem no vault —
+# esta lista comeca vazia de proposito: preenche-la e' decisao do Gustavo, e o
+# `--so-preview` existe para ele conferir o resultado antes do primeiro envio.
+#
+# Formato:  "Nome Real" = "[ORIENTADOR]"
+# Exemplo:  "Fulano de Tal" = "[ORIENTADOR]"
+
+[instituicoes]
+# Mesma logica dos nomes. Instituicao identifica a pessoa quase tao bem quanto
+# o nome dela, sobretudo em area pequena.
+#
+# Formato:  "Nome da Instituicao" = "[UNIVERSIDADE]"
+
+[limites]
+# Um briefing que estoura isto quase certamente esta' carregando material bruto
+# em vez de contexto reescrito — e material bruto e' o que a condicao 1 do
+# ADR-021 proibe. O erro e' de quem gerou o briefing, nao do envio.
+max_caracteres = 24000

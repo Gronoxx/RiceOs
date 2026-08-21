@@ -1,0 +1,61 @@
+# Quem julga, com que modelo, por qual transporte.
+#
+# O orquestrador nao conhece nenhum destes nomes: ele so' chama
+# `enviar(jurado, prompt) -> texto | Falha`. Trocar de jurado e' editar este
+# arquivo, sem tocar em codigo — inclusive promover a reserva a titular.
+#
+# Tres jurados, numero impar de proposito: votacao nao empata.
+
+[[jurado]]
+nome        = "claude"
+transporte  = "claude-cli"
+modelo      = "opus"
+titular     = true
+# A assimetria e' deliberada: so' este roda DENTRO do repositorio da tese e
+# enxerga specs, ADRs e dados brutos. E' dele que vem numero conferido ja' no
+# round 1, e foi isso que dispensou uma etapa separada de verificacao factual.
+#
+# O preco disso e' que ele entra com vantagem de INFORMACAO, nao de raciocinio
+# — por isso o prompt de votacao diz explicitamente para votar na melhor
+# proposta, nao na mais informada.
+acesso_repo = true
+# Le tudo, escreve nada. Roda sozinho de madrugada dentro de um vault com 172
+# commits de trabalho; sem esta trava, um erro de julgamento vira perda de dado.
+ferramentas = "Read Grep Glob"
+
+[[jurado]]
+nome       = "qwen"
+transporte = "openai"
+modelo     = "qwen3.8-max"
+titular    = true
+base_url   = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+chave_env  = "DASHSCOPE_API_KEY"
+# A regiao de Singapura nao e' preferencia: e' o unico escopo de deployment que
+# concede a cota gratuita de 1M tokens por 90 dias.
+extra      = { reasoning_effort = "high" }
+
+[[jurado]]
+nome       = "gemini"
+transporte = "gemini"
+modelo     = "gemini-3.7-flash"
+titular    = true
+chave_env  = "GEMINI_API_KEY"
+# `thinking_level` e' parametro do mesmo modelo, nao outro modelo — o padrao
+# dele ja' e' "medium". Custa mais tokens de saida, e no tier gratuito isso
+# consome cota em vez de dinheiro.
+extra      = { thinking_level = "high" }
+
+# ── reserva ──────────────────────────────────────────────────────────────────
+# Nao entra sozinho: `--jurados claude,qwen,mimo` o promove quando algum titular
+# decepciona ou esbarra em limite.
+[[jurado]]
+nome       = "mimo"
+transporte = "openai"
+modelo     = "xiaomi/mimo-v2.5-pro"
+titular    = false
+base_url   = "https://openrouter.ai/api/v1"
+chave_env  = "OPENROUTER_API_KEY"
+# Sem isto a OpenRouter roteia para provedores que treinam com os dados — o
+# padrao documentado e' "allow". Com conteudo de tese em jogo, o padrao nao
+# serve.
+extra      = { provider = { data_collection = "deny" } }

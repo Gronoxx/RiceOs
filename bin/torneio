@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Atalho para o torneio de IAs. Ver ~/.rice/torneio/cli.py
+exec python3 "$HOME/.rice/torneio/cli.py" "$@"

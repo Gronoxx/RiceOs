@@ -1,0 +1,22 @@
+[Unit]
+Description=Torneio noturno de IAs sobre a decisão mais antiga em aberto
+Documentation=file:%h/.rice/README.md
+# Sem rede, sem torneio — e falhar aqui é melhor que gastar uma tentativa do
+# disjuntor com erro de conectividade.
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Uma decisão por noite. Não esvaziar a fila em rajada é regra do handoff, e
+# tem razão prática: se algo estiver errado no briefing ou nos prompts, o
+# estrago fica em um item, não em dez.
+ExecStart=%h/.rice/bin/torneio noturno
+
+# Teto de tempo. Cinco chamadas com raciocínio estendido levam minutos, não
+# horas; se passar disso, algo travou e insistir só queima cota.
+TimeoutStartSec=3h
+
+# O torneio lê o vault e escreve só na própria pasta de estado.
+PrivateTmp=true
+NoNewPrivileges=true

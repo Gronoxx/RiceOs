@@ -195,3 +195,87 @@ As CORES continuam vindo do motor de temas pelo `kdeglobals`. O tema de ICONES
 tambem: o hook `22-appearance` escolhe a variante do Colloid pelo matiz do
 acento, entao com Sukuna as pastas ficam vermelhas, com Gojo azuis, com Nature
 Green verdes.
+
+## Torneio de IAs
+
+```bash
+torneio briefing <ID> --so-preview   # mostra o que sairia; NAO envia nada
+torneio novo <ID> [--jurados a,b,c] [--rounds 1|2]
+torneio estado [<ID>]                # lista, ou detalha um
+torneio retomar <ID>                 # continua de onde parou
+torneio jurados                      # quem joga e se a chave existe
+```
+
+Submete a mesma decisao a tres modelos e os faz convergir em rodadas:
+
+    briefing -> round 1 -> round 2 [-> 2.1] -> votacao -> FINAL.md
+
+Quantas rodadas de sintese acontecem e' parametro de abertura (`--rounds`), nao
+deteccao heuristica. Estado numa pasta por decisao em
+`~/.local/share/torneio/<ID>/`, sem banco de dados.
+
+**O sistema entrega `FINAL.md` e PARA.** Nada entra no `DECISION_REGISTER` sem
+ato humano.
+
+### Privacidade
+
+O `CLAUDE.md` do vault da tese classifica conteudo de tese como T1 e manda
+"Claude only". O torneio abre uma **excecao nomeada e delimitada**, registrada
+em `hub/adr/ADR-021-torneio-ia-excecao-privacidade.md` do proprio vault: so' o
+briefing sanitizado sai, nunca arquivo bruto.
+
+A sanitizacao (`torneio/sanitizar.py` + `sanitizar.toml`) roda sempre e nao tem
+sinalizador para desligar. Antes do primeiro torneio real, rode
+`torneio briefing <ID> --so-preview` e leia o texto — ele mostra tambem o que
+foi removido, que e' invisivel por construcao.
+
+Na pratica ha' duas camadas: o gerador do briefing ja' recebe instrucao de
+reescrever sem nomes, instituicoes ou caminhos, e a sanitizacao e' a rede de
+seguranca embaixo. Se o `--so-preview` disser "nenhuma regra disparou", isso
+costuma significar que a primeira camada trabalhou — nao que a segunda falhou.
+
+### O jurado Claude roda travado
+
+Ele e' o unico com acesso ao repositorio, e por isso o unico que precisa de
+trava. Foram necessarias tres camadas, cada uma descoberta por teste:
+
+1. `--allowed-tools` sozinho **nao basta**: o `Write` continua carregado e a
+   escrita chega a ser tentada — quem barra e' o sistema de permissoes, por a
+   sessao ser nao-interativa. Depender disso e' depender do harness.
+2. `--disallowed-tools` tira Write/Edit/Bash de fato. Mas com so' essas duas,
+   uma consulta de teste listou **26 ferramentas MCP do GitHub carregadas**,
+   entre elas `create_or_update_file` e `create_repository`.
+3. `--strict-mcp-config` com config vazia fecha isso. So' entao a sessao
+   respondeu "Glob, Grep, Read — sao so' essas tres".
+
+Verificar a qualquer momento: pedir ao jurado que liste as ferramentas dele.
+
+### Por que nao ha' jurado por navegador
+
+A especificacao original previa dirigir a interface web do Gemini. Nao foi
+construido, por dois motivos independentes:
+
+- **Tecnico:** o Claude Code desliga a integracao com o Chrome quando autentica
+  por chave de API ou token de servico — que e' o que um job de madrugada usa.
+  O mecanismo se auto-desabilita no unico cenario em que seria necessario.
+- **Contratual:** `gemini.google.com/robots.txt` faz `Disallow: /app/` e
+  `/chat/`. Qwen e Kimi vao alem e proibem no proprio contrato: Qwen II.2(b)
+  ("interact with ... in an automated manner"), Kimi §4.6(e) (scripts para
+  "simular operacao manual").
+
+E nao ha' ganho de capacidade a perder: `qwen3.8-max` e `kimi-k3` estao ambos
+nas APIs oficiais, com o mesmo contexto de 1M e o mesmo raciocinio estendido do
+chat web. O que a interface oferece a mais e' andaime agentico, nao modelo
+melhor.
+
+### Agendamento
+
+```bash
+systemctl --user enable --now rice-torneio.timer
+```
+
+02:30 com dispersao de 40 min, **uma decisao por noite**, e deliberadamente sem
+`Persistent=true`: se a maquina estava desligada, o torneio daquela noite se
+perde em vez de disparar no meio do dia seguinte. Se ja' ha' um `FINAL.md`
+aguardando aprovacao, o noturno nao abre outro — documento que ninguem leu nao
+ataca gargalo, so' o desloca.
