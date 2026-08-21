@@ -23,19 +23,26 @@
 # a cápsula correspondente aparece vazia. Todo o resto é fiel.
 #
 # USO
-#   rice-shot saida.png [tema] [ipc-alvo ipc-metodo] [espera]
+#   rice-shot saida.png [tema] [ipc-alvo ipc-metodo [args...]]
+#   RICE_SHOT_ESPERA=20 rice-shot ...   (segundos antes da foto)
 #
 #   rice-shot barra.png
 #   rice-shot sukuna.png sukuna
 #   rice-shot menu.png gojo apps toggle
 #   rice-shot energia.png "" power toggle
+#   rice-shot mixer.png sukuna audio abrir apps
 
 set -u
-OUT="${1:?uso: rice-shot saida.png [tema] [alvo metodo] [espera]}"
+OUT="${1:?uso: rice-shot saida.png [tema] [alvo metodo [args...]]}"
 TEMA="${2:-}"
 IPC_ALVO="${3:-}"
 IPC_METODO="${4:-}"
-ESPERA="${5:-13}"
+# Do 5º argumento em diante são os parâmetros do método IPC — `audio abrir
+# <aba>` precisa dizer QUAL aba fotografar. Por isso a espera saiu da lista
+# posicional e virou variável de ambiente: senão o primeiro parâmetro do método
+# seria lido como número de segundos.
+if [ $# -gt 4 ]; then shift 4; IPC_ARGS=("$@"); else IPC_ARGS=(); fi
+ESPERA="${RICE_SHOT_ESPERA:-13}"
 
 command -v sway >/dev/null || { echo "rice-shot: falta o pacote 'sway'" >&2; exit 1; }
 command -v grim >/dev/null || { echo "rice-shot: falta o pacote 'grim'" >&2; exit 1; }
@@ -82,7 +89,8 @@ setsid env QT_QPA_PLATFORM=wayland qs -p "$HOME/.rice/shell/shell.qml" > "$TMP/q
 sleep "$ESPERA"
 
 if [ -n "$IPC_ALVO" ] && [ -n "$IPC_METODO" ]; then
-    timeout 10 qs -p "$HOME/.rice/shell/shell.qml" ipc call "$IPC_ALVO" "$IPC_METODO" >/dev/null 2>&1
+    timeout 10 qs -p "$HOME/.rice/shell/shell.qml" ipc call \
+        "$IPC_ALVO" "$IPC_METODO" "${IPC_ARGS[@]}" >/dev/null 2>&1
     sleep 4
 fi
 

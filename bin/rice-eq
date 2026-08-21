@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# rice-eq — fala com o EasyEffects sem deixar processo órfão para trás.
+#
+# POR QUE ISTO EXISTE, E NÃO UMA CHAMADA DIRETA DO QML
+# As flags `-p` (listar presets) e `-a` (preset ativo) são encaminhadas por
+# QLocalSocket a uma instância viva. Sem servidor, elas **não respondem e não
+# saem**: o processo sobe o aplicativo inteiro e fica. Verificado — as duas
+# morreram por timeout de 15s sem imprimir nada.
+#
+# Consequência prática: um painel que chamasse `easyeffects -l` ingenuamente
+# deixaria um EasyEffects órfão por abertura. Daí `ensure` antes de tudo que
+# fala com o servidor, e `list` lendo do sistema de arquivos, que nunca trava.
+
+set -u
+PRESETS_REPO="$HOME/.rice/audio/presets"
+# O EasyEffects 8.x guarda presets em XDG_DATA_HOME, não em XDG_CONFIG_HOME —
+# dados de um lado, configuração do outro, como manda o padrão. Ele inclusive
+# MIGRA sozinho o que encontrar no caminho antigo, o que faz um `install` para
+# `.config` parecer ter apagado os arquivos: eles só mudaram de lugar.
+# `~/.config/easyeffects/db/` continua sendo dele, mas só para o estado.
+PRESETS_EE="$HOME/.local/share/easyeffects"
+
+vivo()  { pgrep -x easyeffects >/dev/null 2>&1; }
+
+ensure() {
+    vivo && return 0
+    # A bancada de captura não deve subir o EasyEffects durante uma foto.
+    [ "${RICE_EQ_NOSPAWN:-0}" = "1" ] && return 1
+    setsid easyeffects --hide-window >/dev/null 2>&1 &
+    for _ in $(seq 25); do
+        # Subir o processo não é estar pronto. Medido: um `-l` disparado logo
+        # após o processo aparecer registra o nome do preset mas NÃO instancia
+        # os plugins — `easyeffects -a output` responde certo e o grafo fica
+        # sem equalizador. Três segundos cobriram o caso com folga.
+        vivo && { sleep 3; return 0; }
+        sleep 0.2
+    done
+    return 1
+}
+
+case "${1:-}" in
+    ensure)
+        ensure && echo "easyeffects no ar" || { echo "nao subiu" >&2; exit 1; }
+        ;;
+    load)
+        [ $# -ge 2 ] || { echo "uso: rice-eq load <preset>" >&2; exit 1; }
+        ensure || { echo "easyeffects indisponivel" >&2; exit 1; }
+        easyeffects -l "$2" >/dev/null 2>&1
+        ;;
+    list)
+        # Do disco, de propósito: `easyeffects -p` trava sem instância viva.
+        ls "$PRESETS_EE/output" 2>/dev/null | sed 's/\.json$//'
+        ;;
+    current)
+        vivo && easyeffects -a output 2>/dev/null || echo "?"
+        ;;
+    verificar)
+        # `easyeffects -a output` diz qual preset está REGISTRADO, não qual
+        # está de fato montado no grafo — as duas coisas divergem se o preset
+        # for inválido ou se o pipeline ainda não tiver sido reconstruído.
+        #
+        # A verificação de verdade é olhar os nós `ee_soe_*` do PipeWire. E não
+        # adianta procurar por "lsp-plug": o filtro LSP roda DENTRO do nó
+        # `ee_soe_equalizer` e não aparece com esse nome no grafo.
+        # E há uma terceira armadilha: o EasyEffects DESCARREGA os plugins
+        # quando nenhum áudio está passando. Verificado — sem stream, "montado"
+        # vem vazio mesmo com o preset correto aplicado; com `pw-play` rodando,
+        # equalizer e limiter aparecem na hora. Verificar em silêncio dá falso
+        # negativo.
+        echo "registrado: $("$0" current)"
+        printf "montado:    "
+        pw-dump 2>/dev/null | python3 -c "
+import json,sys
+d = json.load(sys.stdin)
+ns = [((o.get('info') or {}).get('props') or {}).get('node.name','') for o in d]
+ee = sorted({n.replace('ee_soe_','') for n in ns if n.startswith('ee_soe_')}
+            - {'output_level', 'spectrum'})
+print(' '.join(ee) or '(nenhum efeito montado)')
+"
+        ;;
+    bypass)
+        ensure || exit 1
+        easyeffects --bypass-toggle >/dev/null 2>&1
+        ;;
+    install)
+        # Cópia e não symlink: o EasyEffects salva com escrita-em-temporário e
+        # rename, o que substituiria o link por arquivo comum e faria o repo
+        # divergir em silêncio. `save` é o caminho de volta, explícito.
+        mkdir -p "$PRESETS_EE/output" "$PRESETS_EE/input"
+        n=0
+        for f in "$PRESETS_REPO"/output/*.json; do
+            [ -e "$f" ] || continue
+            cp -f "$f" "$PRESETS_EE/output/" && n=$((n+1))
+        done
+        for f in "$PRESETS_REPO"/input/*.json; do
+            [ -e "$f" ] || continue
+            cp -f "$f" "$PRESETS_EE/input/" && n=$((n+1))
+        done
+        echo "$n preset(s) instalado(s)"
+        ;;
+    save)
+        mkdir -p "$PRESETS_REPO/output" "$PRESETS_REPO/input"
+        cp -f "$PRESETS_EE/output/"*.json "$PRESETS_REPO/output/" 2>/dev/null
+        cp -f "$PRESETS_EE/input/"*.json  "$PRESETS_REPO/input/"  2>/dev/null
+        echo "presets copiados de volta para o repositorio"
+        ;;
+    *)
+        cat <<EOF
+uso: rice-eq {ensure|load <preset>|list|current|bypass|install|save}
+
+  ensure   garante o EasyEffects de pé (respeita RICE_EQ_NOSPAWN=1)
+  load     carrega um preset
+  list     lista presets — lê do disco, nunca trava
+  current  preset ativo, ou "?" se o serviço não está no ar
+  bypass   liga/desliga todos os efeitos (para o A/B de ouvido)
+  install  repo → ~/.config/easyeffects
+  save     ~/.config/easyeffects → repo
+EOF
+        ;;
+esac
