@@ -248,10 +248,12 @@ if not ident.exists():
     raise SystemExit(2)
 with ident.open("rb") as fh:
     d = tomllib.load(fh)
+# So' as CHAVES. O outro lado de cada par e' o texto de TROCA — "[EMAIL]",
+# "o repositorio" — que por definicao e' publico e aparece de proposito nas
+# regras versionadas. Comparar os dois lados dava falso positivo.
 literais = []
 for tabela in ("nomes", "instituicoes", "entidades", "substituicoes"):
-    for chave, valor in (d.get(tabela) or {}).items():
-        literais += [str(chave), str(valor)]
+    literais += [str(k) for k in (d.get(tabela) or {})]
 # 4 caracteres e' o piso: abaixo disso a chance de casar por acaso e' alta.
 vazou = [x for x in literais if len(x) >= 4 and x.lower() in regras]
 raise SystemExit(1 if vazou else 0)
