@@ -20,6 +20,24 @@ Scope {
         bodyMarkupSupported: true
         imageSupported: true
         actionsSupported: true
+
+        // SEM ISTO NADA APARECE NA TELA.
+        //
+        // No Quickshell, receber a notificacao e' uma coisa e GUARDA-LA e' outra.
+        // Toda notificacao chega por este sinal com `tracked = false`, e some no
+        // instante seguinte; `trackedNotifications` — que e' o modelo do Repeater
+        // la' embaixo — so' recebe quem for marcado aqui. O padrao existe para
+        // que um shell possa filtrar spam antes de mostrar.
+        //
+        // O defeito ficou ESCONDIDO desde que este arquivo foi escrito: enquanto
+        // o Plasma esteve vivo, o plasmashell era o dono do
+        // org.freedesktop.Notifications (quem registra primeiro leva), entao o
+        // nosso servidor nunca recebeu uma notificacao sequer para exibir. So'
+        // apareceu em 24/08/2026, no primeiro boot sem Plasma: o nome D-Bus era
+        // nosso, `notify-send` retornava com sucesso, e a tela continuava vazia.
+        onNotification: function (notificacao) {
+            notificacao.tracked = true;
+        }
     }
 
     PanelWindow {

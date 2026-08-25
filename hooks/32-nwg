@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Faz o dock e o lancador relerem o CSS recem-gerado.
+#
+# Diferente do Quickshell, que observa ~/.config/rice/theme.json e interpola as
+# cores ao vivo, o nwg-dock e o nwg-drawer sao GTK3 e leem o CSS UMA VEZ, ao
+# subir. Sem este hook, `rice set` regenerava o style.css do dock e nada o
+# relia — a dívida existia desde que o dock entrou.
+#
+# O preco e' um piscar: o dock some e volta em ~1s. Nao ha caminho melhor —
+# nenhum dos dois expoe recarregar-estilo por sinal (os sinais que eles tem
+# sao mostrar, esconder e alternar).
+#
+# Sai em silencio fora da sessao: o hook tambem roda quando o tema troca de
+# dentro do Plasma, ou por um timer do systemd.
+
+pgrep -x Hyprland >/dev/null 2>&1 || exit 0
+
+RICE_BIN="$(dirname "$(dirname "$(readlink -f "$0")")")/bin"
+
+# `pkill -x` casa pelo nome do PROCESSO, que o kernel trunca em 15 caracteres —
+# "nwg-dock-hyprland" vira "nwg-dock-hyprla". E `pkill -f` casaria a propria
+# linha de comando deste hook. Por isso o nome truncado, literal.
+if pgrep -x nwg-dock-hyprla >/dev/null 2>&1; then
+    pkill -x nwg-dock-hyprla
+    sleep 0.4
+    setsid "$RICE_BIN/rice-dock" >/dev/null 2>&1 < /dev/null &
+fi
+
+if pgrep -x nwg-drawer >/dev/null 2>&1; then
+    pkill -x nwg-drawer
+    sleep 0.4
+    setsid "$RICE_BIN/rice-drawer" >/dev/null 2>&1 < /dev/null &
+fi
+
+exit 0

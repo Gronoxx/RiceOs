@@ -1,0 +1,140 @@
+#!out: ~/.config/nwg-drawer/drawer.css
+/* GERADO POR `rice` — nao edite a mao. Fonte: ~/.rice/themes/{{meta.name}}.toml
+ *
+ * Lancador de aplicativos, na mesma linguagem do dock: vidro escuro, raios
+ * generosos, o acento so' onde ha interacao. A peca e' o nwg-drawer
+ * (comunidade); o que e' nosso aqui e' a vestimenta.
+ *
+ * Referencia mental: Launchpad. Tela inteira, campo de busca no centro do
+ * topo, a grade respirando. Nao e' copia — nao ha paginacao nem o fundo
+ * borrado da area de trabalho por baixo dos icones.
+ *
+ * Seletores validos vem do CSS padrao em /usr/share/nwg-drawer/drawer.css:
+ * window · entry · button · image · #category-button · #pinned-box ·
+ * #files-box · #math-label · #status-line-wrapper
+ */
+
+/* A janela cobre tudo abaixo da barra (o `-mt` fica no comando, nao aqui).
+   Opacidade bem mais alta que a do dock, e de proposito: medido em tela, com
+   0.82 o texto do terminal atras continuava legivel POR CIMA dos nomes dos
+   aplicativos. Um lancador nao e' uma vidraca — o que esta atras nao deve
+   competir com o que se le. O blur ainda vem do compositor (layer_rule). */
+window {
+    /* `background-color`, nao o atalho `background`: o parser CSS do GTK3
+       aceita os dois, mas com o atalho a cor nao chegou a ser aplicada aqui —
+       medido em tela, o terminal atras continuava legivel. */
+    background-color: {{palette.bg|alpha:0.95}};
+    color: {{palette.fg}};
+    font-family: "Noto Sans", sans-serif;
+}
+
+/* ── busca ───────────────────────────────────────────────────────────────
+   Um campo, nao uma caixa: fundo levemente rebaixado, sem borda ate' receber
+   foco. A borda de foco e' a unica coisa colorida em repouso. */
+entry {
+    background: {{palette.surface|alpha:0.55}};
+    color: {{palette.fg}};
+    border: 1px solid {{palette.border|alpha:0.5}};
+    border-radius: 14px;
+    padding: 9px 14px;
+    margin: 6px 0;
+    caret-color: {{palette.accent}};
+}
+
+entry:focus {
+    border-color: {{palette.accent|alpha:0.7}};
+    background: {{palette.surface|alpha:0.75}};
+}
+
+entry selection {
+    background: {{palette.accent|alpha:0.35}};
+    color: {{palette.fg}};
+}
+
+/* ── grade de aplicativos ────────────────────────────────────────────────
+   Sem fundo em repouso: o que separa um icone do outro e' o espaco, nao uma
+   moldura. O realce so' aparece sob o ponteiro. */
+button, image {
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+
+button {
+    border-radius: 16px;
+    padding: 8px;
+    color: {{palette.fg_dim}};
+    transition: background 140ms ease, color 140ms ease;
+}
+
+button:hover {
+    background: {{palette.fg|alpha:0.09}};
+    color: {{palette.fg}};
+}
+
+button:active,
+button:checked {
+    background: {{palette.accent|alpha:0.22}};
+    color: {{palette.fg}};
+}
+
+button:focus {
+    outline: none;
+    box-shadow: inset 0 0 0 1px {{palette.accent|alpha:0.5}};
+}
+
+/* ── categorias ──────────────────────────────────────────────────────────
+   Pilulas discretas. Sao filtro, nao navegacao principal: peso visual baixo. */
+#category-button {
+    margin: 0 4px;
+    padding: 5px 13px;
+    border-radius: 999px;
+    font-size: 12px;
+    color: {{palette.fg_faint}};
+}
+
+#category-button:hover {
+    background: {{palette.fg|alpha:0.08}};
+    color: {{palette.fg_dim}};
+}
+
+/* ── fixados ─────────────────────────────────────────────────────────────
+   Fio de 1px em vez do tracejado cinza do padrao: separa sem virar moldura.
+   Estes sao os mesmos apps que voce fixa com botao direito. */
+#pinned-box {
+    padding-bottom: 12px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid {{palette.border|alpha:0.45}};
+}
+
+/* ── resultados de arquivo ───────────────────────────────────────────────*/
+#files-box {
+    padding: 10px;
+    border: 1px solid {{palette.border|alpha:0.45}};
+    border-radius: 16px;
+    background: {{palette.surface|alpha:0.4}};
+}
+
+#math-label {
+    font-weight: bold;
+    font-size: 17px;
+    color: {{palette.accent}};
+}
+
+#status-line-wrapper {
+    color: {{palette.fg_faint}};
+    font-size: 12px;
+}
+
+tooltip {
+    background: {{palette.bg_alt|alpha:0.96}};
+    color: {{palette.fg}};
+    border: 1px solid {{palette.border|alpha:0.5}};
+    border-radius: 10px;
+}
+
+tooltip label {
+    color: {{palette.fg}};
+    padding: 4px 8px;
+    font-size: 12px;
+}

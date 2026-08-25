@@ -43,7 +43,10 @@ Item {
         }
     }
 
-    Process { id: appsProc;  command: ["qs", "ipc", "call", "apps", "toggle"] }
+    // O lancador e' o nwg-drawer, que roda residente desde a inicializacao —
+    // chamar o binario sem argumento abre/fecha a instancia que ja esta na
+    // memoria. Nao ha IPC do Quickshell aqui porque a grade nao e' nossa.
+    Process { id: appsProc;  command: ["nwg-drawer"] }
     Process { id: powerProc; command: ["qs", "ipc", "call", "power", "toggle"] }
 
     MouseArea {
@@ -52,9 +55,18 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
+        // O `running = false` antes NAO e' supersticao: pedir `running = true`
+        // num Process que ainda esta vivo e' um no-op SILENCIOSO, e o clique
+        // simplesmente nao faz nada. Mesmo erro que deixou o alternador de
+        // janelas engolindo confirmacoes.
         onClicked: mouseEvent => {
-            if (mouseEvent.button === Qt.RightButton) powerProc.running = true;
-            else appsProc.running = true;
+            if (mouseEvent.button === Qt.RightButton) {
+                powerProc.running = false;
+                powerProc.running = true;
+            } else {
+                appsProc.running = false;
+                appsProc.running = true;
+            }
         }
     }
 

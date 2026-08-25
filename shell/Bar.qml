@@ -99,6 +99,15 @@ PanelWindow {
                     TrayModule {}
                 }
 
+                // O torneio encosta na tese, e não no SysMon, porque é a
+                // ferramenta que ataca justamente o número que a tese mostra:
+                // as decisões abertas. Lidos juntos, um explica o outro.
+                Capsule {
+                    Layout.alignment: Qt.AlignVCenter
+                    interactive: true
+                    TorneioModule {}
+                }
+
                 // A tese vem ANTES do SysMon de propósito. Encostada nos números
                 // de CPU e GPU, a contagem de decisões leria como mais uma
                 // métrica de máquina; separada, ela lê como o que é — estado do

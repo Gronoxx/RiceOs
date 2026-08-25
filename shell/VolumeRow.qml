@@ -16,7 +16,7 @@ ColumnLayout {
 
     property string label: ""
     property var node: null
-    // Caminho de icone, do jeito que o AppMenu ja' resolve. Vazio mantem o
+    // Caminho de icone, resolvido contra o tema ativo. Vazio mantem o
     // layout identico ao de antes: nenhum espaco reservado.
     property string iconSource: ""
 

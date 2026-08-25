@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Sobe o lancador de aplicativos RESIDENTE.
+#
+# Residente (`-r`) porque sem isso cada abertura reindexa 202 arquivos .desktop
+# e a janela leva ~330 ms para existir. Com ele, a primeira vez paga o preco na
+# inicializacao da sessao e as seguintes sao instantaneas.
+#
+# Depois disto, `nwg-drawer` sem argumento abre/fecha a instancia que ja esta
+# na memoria — e' o que os atalhos e o botao do dock chamam.
+#
+# ── por que `-mt 58` ─────────────────────────────────────────────────────────
+# O drawer ignora a zona exclusiva da barra e se ancora nas quatro bordas. Sem
+# margem, ele cobre a barra do topo e, como o fundo nao e' 100% opaco, a barra
+# vira um fantasma legivel por baixo dos nomes dos aplicativos. Com 58 px
+# (barra 42 + margem 8 + folga) ela fica inteira, nitida e clicavel — que e' o
+# que o menu do macOS faz com o Launchpad.
+#
+# ── por que `-wm hyprland` ───────────────────────────────────────────────────
+# Sem isso ele tenta lancar os programas por `swaymsg exec`, que nao existe
+# aqui, e o clique nao faz nada.
+#
+# Os apps fixados vem de ~/.cache/nwg-pin-cache: um NOME DE ARQUIVO .desktop
+# por linha (`zen.desktop`), nao o caminho completo. Com caminho completo ele
+# registra "Found 6 pinned items" no log e mostra a fileira VAZIA — confere e
+# nao casa, em silencio. Verificado a mao. Mesmo formato do dock, arquivo
+# diferente (o dock le ~/.cache/nwg-dock-pinned).
+
+exec nwg-drawer \
+    -r \
+    -wm hyprland \
+    -term ghostty \
+    -fm dolphin \
+    -is 64 \
+    -c 7 \
+    -spacing 20 \
+    -mt 58 \
+    -ovl \
+    -k

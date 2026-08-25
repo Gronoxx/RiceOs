@@ -43,8 +43,9 @@ Scope {
         {
             title: "essencial",
             keys: [
-                ["encoste o mouse embaixo", "DOCK — apps e janelas abertas"],
-                ["Super + Espaço",    "menu de aplicativos"],
+                ["o dock, embaixo",   "apps fixados e janelas abertas"],
+                ["Super + Espaço",    "TODOS os aplicativos, com busca"],
+                ["Super + R",         "abrir pelo nome, numa linha só"],
                 ["Super + Enter",     "abrir o terminal"],
                 ["Alt + Tab",         "trocar de janela"],
                 ["Super + Q",         "fechar a janela atual"],
@@ -57,6 +58,8 @@ Scope {
                 ["Super + ,",         "configurações (tema, monitor, som)"],
                 ["Super + X",         "menu de energia"],
                 ["Super + T",         "próximo tema"],
+                ["as 3 bolinhas, na barra", "escolher o tema numa lista"],
+                ["Super + D",         "torneio de IAs — deliberar uma decisão"],
                 ["Super + A",         "Jarvis — perguntar por texto"],
                 ["Super + V",         "Jarvis — segure e fale"],
             ]
@@ -65,8 +68,8 @@ Scope {
             title: "janelas",
             keys: [
                 ["arraste com o mouse", "mover — elas são soltas por padrão"],
-                ["Super + S",         "organizar todas em grade"],
-                ["Super + Shift + S", "soltar todas de novo"],
+                ["Super + G",         "organizar todas em grade"],
+                ["Super + Shift + G", "soltar todas de novo"],
                 ["Super + F",         "tela cheia"],
                 ["Super + 1 a 0",     "trocar de área de trabalho"],
             ]
@@ -77,7 +80,8 @@ Scope {
                 ["Super + E",         "gerenciador de arquivos"],
                 ["Super + C",         "histórico de copiar/colar"],
                 ["Super + L",         "bloquear a tela"],
-                ["Print",             "recortar um pedaço da tela"],
+                ["Super + Shift + S", "PRINT — recortar e anotar"],
+                ["Super + Shift + Print", "print para arquivo (o caminho vai pro clipboard)"],
                 ["Super + H",         "abrir esta ajuda de novo"],
             ]
         },

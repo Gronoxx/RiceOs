@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Captura uma imagem para ARQUIVO e poe o CAMINHO na area de transferencia.
+#
+# Por que nao a imagem: o Claude Code no terminal le imagem por caminho de
+# arquivo com total confiabilidade. Colar bitmap depende do terminal e do
+# ambiente e falha calado. Caminho e' texto — sempre cola.
+#
+#   rice-print          recorta um pedaco (slurp)
+#   rice-print tela     a tela inteira
+#   rice-print janela   so' a janela em foco
+set -euo pipefail
+
+PASTA="${RICE_PRINT_DIR:-$HOME/Pictures/rice-shots}"
+mkdir -p "$PASTA"
+ARQ="$PASTA/$(date +%Y-%m-%d_%H-%M-%S).png"
+
+case "${1:-regiao}" in
+  tela)
+    grim "$ARQ"
+    ;;
+  janela)
+    geo=$(hyprctl -j activewindow | python3 -c \
+      'import json,sys; w=json.load(sys.stdin); print("%d,%d %dx%d" % (*w["at"], *w["size"]))')
+    grim -g "$geo" "$ARQ"
+    ;;
+  *)
+    reg=$(slurp) || exit 1     # Esc no slurp: sai sem criar arquivo vazio
+    grim -g "$reg" "$ARQ"
+    ;;
+esac
+
+printf '%s' "$ARQ" | wl-copy
+notify-send -a rice -i "$ARQ" "Print salvo" \
+  "O caminho ja' esta' na area de transferencia.\nCole no Claude Code com Ctrl+Shift+V."
+echo "$ARQ"

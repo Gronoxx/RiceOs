@@ -1,15 +1,61 @@
 #!/usr/bin/env bash
 # Sobe o dock com os argumentos certos.
 #
-# Existe como script porque passar `-c 'qs ipc call apps toggle'` direto no
-# hl.exec_cmd() do Hyprland envolve aspas aninhadas, e o parser do compositor
-# as trata de forma própria — o comando falhava em silêncio e levava junto o
-# resto da sequência de inicialização.
+# Existe como script porque passar `-c nwg-drawer` direto no hl.exec_cmd() do
+# Hyprland envolve aspas aninhadas, e o parser do compositor as trata de forma
+# propria — o comando falhava em silencio e levava junto o resto da sequencia
+# de inicializacao.
+#
+# ── `-l top`: acima das janelas (mudou em 25/08/2026) ────────────────────────
+# Era `bottom`, com a ideia de que o dock mora NA area de trabalho e nao por
+# cima dela: acima do wallpaper, abaixo de qualquer janela. A premissa era que
+# a base da tela ficaria livre, porque `float-sane-size` abre tudo em 68%x72%
+# centralizado.
+#
+# A premissa nao sobrevive ao uso real. Basta MAXIMIZAR uma janela — e o Zen
+# maximizado ocupa ate' y=1078 — para o dock desaparecer inteiro. Sem ele nao
+# ha como abrir aplicativo pelo mouse, e o dock vira decoracao que some
+# justamente quando voce precisa.
+#
+# Em `top` ele fica acima das janelas e sempre alcancavel. O preco: a faixa de
+# 65px na base cobre o rodape de uma janela maximizada por conta propria. O
+# `rice-maximize` (botao verde) ja para antes do dock, entao pelo nosso caminho
+# isso nao acontece.
+#
+# Se um dia isso incomodar, a alternativa e' `-d` com `-hd 4`: o dock some e
+# reaparece ao encostar na base. Foi recusado antes porque o hotspot padrao e'
+# minusculo (76x25px, medido), mas `-hd` alarga a faixa sensivel.
+#
+# ── por que sem `-d` (esconder) ──────────────────────────────────────────────
+# Com `-d` o dock so' aparecia se o mouse parasse 100 ms num hotspot de 76x25
+# px. Medido com `hyprctl layers`: era a unica coisa que existia dele. Ninguem
+# encontra um alvo desse tamanho sem saber que ele esta la'.
+#
+# Sem `-x`: o dock nao reserva espaco, entao nada encolhe por causa dele.
+#
+# ── apps fixados ─────────────────────────────────────────────────────────────
+# Vem de ~/.cache/nwg-dock-pinned: um NOME DE ARQUIVO .desktop por linha
+# (`zen.desktop`), nao o caminho completo — com caminho o dock acha a entrada
+# mas nao resolve o icone, e a fileira fica cheia de "X" laranja. Verificado a
+# mao. Fixar e soltar e' botao direito no proprio dock; o arquivo e' so' a
+# semente inicial.
+#
+# ── duplicata conhecida ──────────────────────────────────────────────────────
+# Um app fixado que TAMBEM esta aberto aparece duas vezes: uma como atalho,
+# outra como janela (com o ponto embaixo). O nwg-dock nao funde os dois, como
+# o macOS faz. Da' para eliminar acrescentando
+#
+#     -g "zen com.mitchellh.ghostty com.github.wwmm.easyeffects org.kde.dolphin org.kde.okular org.kde.kate"
+#
+# mas o preco e' alto: some o ponto de "esta aberto" E o clique passa a abrir
+# uma instancia nova em vez de focar a janela que ja existe. Testado. Entre
+# icone repetido e clique que faz a coisa errada, fica o icone repetido — e a
+# duplicata some sozinha quando voce fecha o app.
 
 exec nwg-dock-hyprland \
-    -d \
-    -i 48 \
+    -l top \
     -p bottom \
-    -mb 10 \
-    -hd 100 \
-    -c "qs ipc call apps toggle"
+    -a center \
+    -i 44 \
+    -mb 8 \
+    -c "nwg-drawer"

@@ -21,10 +21,17 @@ adjust-cell-height = 12%
 window-padding-x        = 14
 window-padding-y        = 10
 window-padding-balance  = true
-# Com janelas flutuantes, a barra de titulo e' de onde se arrasta e onde
-# fica o botao de fechar. Escondê-la so' fazia sentido no modelo de tiling,
-# em que a janela nunca se move com o mouse.
-window-decoration       = auto
+# `server`, explicito, e nao `auto`.
+#
+# Com `auto` o Ghostty pergunta ao compositor quem desenha a barra. O Hyprland
+# responde "eu" — e entao desenha so' a borda colorida, sem barra e sem botao
+# de fechar. Era exatamente o sintoma: janela que nao se fecha com o mouse.
+#
+# Quem desenha a barra agora e' o plugin hyprbars, configurado em
+# hypr/hyprland.lua: a mesma barra, com os mesmos tres botoes, em TODA janela
+# do ambiente. Deixar `server` escrito e' o que declara essa escolha; com
+# `auto` o resultado dependeria do que o compositor respondesse naquele dia.
+window-decoration       = server
 window-theme            = ghostty
 window-inherit-working-directory = true
 
