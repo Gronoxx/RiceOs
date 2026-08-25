@@ -115,19 +115,66 @@ else
     attn "quickshell" "nao instalado"
 fi
 
+# ─────────────────────────────────────────────────────── area de trabalho
+# As tres pecas da comunidade que dao ao ambiente um jeito de ser usado com o
+# mouse: dock, lancador e barra de titulo. Cada uma ja faltou uma vez.
+section "area de trabalho"
+
+if command -v nwg-dock-hyprland >/dev/null 2>&1; then
+    # `pgrep -x` casa o nome do processo, que o kernel trunca em 15 chars.
+    if pgrep -x nwg-dock-hyprla >/dev/null 2>&1; then
+        pins=$(grep -c . "$HOME/.cache/nwg-dock-pinned" 2>/dev/null); pins=${pins:-0}
+        if [ "$pins" -gt 0 ]; then
+            pass "dock" "rodando · $pins app(s) fixado(s)"
+        else
+            # Foi exatamente assim que ele passou despercebido: no ar, do
+            # tamanho de um botao, sem nada dentro.
+            attn "dock" "rodando, mas SEM apps fixados (~/.cache/nwg-dock-pinned vazio)"
+        fi
+    else
+        attn "dock" "instalado, nao esta rodando"
+    fi
+else
+    attn "dock" "nwg-dock-hyprland nao instalado"
+fi
+
+if command -v nwg-drawer >/dev/null 2>&1; then
+    pgrep -x nwg-drawer >/dev/null 2>&1 \
+        && pass "lancador" "residente (abre instantaneo)" \
+        || attn "lancador" "instalado, nao esta residente — a 1a abertura leva ~330ms"
+else
+    attn "lancador" "nwg-drawer nao instalado"
+fi
+
+if [ -f /usr/lib/libhyprbars.so ]; then
+    if pgrep -x Hyprland >/dev/null 2>&1 \
+       && hyprctl plugin list 2>/dev/null | grep -qi hyprbars; then
+        pass "barras de titulo" "hyprbars carregado"
+    elif pgrep -x Hyprland >/dev/null 2>&1; then
+        # O caso que importa: a .so existe mas nao carregou. Quase sempre e'
+        # o compositor ter atualizado sem o plugin. Sem barra, nao ha botao
+        # de fechar em janela nenhuma.
+        fail "barras de titulo" "libhyprbars.so existe mas NAO carregou — versao do plugin x Hyprland"
+    fi
+else
+    attn "barras de titulo" "hyprland-plugin-hyprbars nao instalado — janelas sem botao de fechar"
+fi
+
 # ─────────────────────────────────────────────────────── temas
 section "temas"
 theme=$(rice current 2>/dev/null)
 count=$(find "$HOME/.rice/themes" -name '*.toml' 2>/dev/null | wc -l)
 [ -n "$theme" ] && pass "tema ativo" "$theme (de $count)" || fail "tema ativo" "nenhum aplicado"
 
-missing=0
+missing=0; total=0
 for f in ~/.config/ghostty/theme-rice ~/.config/hypr/colors.conf \
          ~/.config/rice/theme.json ~/.config/fuzzel/fuzzel.ini \
-         ~/.config/mako/config ~/.config/gtk-3.0/gtk.css ~/.config/gtk-4.0/gtk.css; do
+         ~/.config/mako/config ~/.config/gtk-3.0/gtk.css ~/.config/gtk-4.0/gtk.css \
+         ~/.config/nwg-dock-hyprland/style.css ~/.config/nwg-drawer/drawer.css; do
+    total=$((total+1))
     [ -f "$f" ] || { fail "config" "${f/$HOME/\~} ausente"; missing=$((missing+1)); }
 done
-[ "$missing" -eq 0 ] && pass "configs geradas" "7/7 presentes"
+[ "$missing" -eq 0 ] && pass "configs geradas" "$total/$total presentes"
 
 shaders=$(find "$HOME/.rice/shell/shaders/compiled" -name '*.qsb' 2>/dev/null | wc -l)
 srcs=$(find "$HOME/.rice/shell/shaders/src" -name '*.frag' 2>/dev/null | wc -l)
@@ -150,9 +197,14 @@ if systemctl is-active ollama >/dev/null 2>&1; then
         where=$(ollama ps 2>/dev/null | tail -n +2 | awk '{print $(NF-2)}' | head -1)
         pass "modelo carregado" "$(ollama ps 2>/dev/null | tail -n +2 | awk '{print $1}' | head -1) · ${where:-GPU}"
     else
+        # 4800MiB: numero MEDIDO em 24/08/2026, nao chutado. Com todas as
+        # camadas na GPU (o Jarvis pede isso agora), o qwen2.5:7b-q4_K_M
+        # ocupa 4,6GB. O limite antigo era 5000 e vinha da leitura errada de
+        # que o modelo precisava de 5,1GB — esse era o tamanho quando o
+        # Ollama deixava 3 camadas na CPU e inflava o resto.
         free_mb=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | head -1)
-        if [[ "$free_mb" =~ ^[0-9]+$ ]] && [ "$free_mb" -lt 5000 ]; then
-            attn "vram livre" "${free_mb}MiB com a GPU ociosa — o 7B pode nao caber"
+        if [[ "$free_mb" =~ ^[0-9]+$ ]] && [ "$free_mb" -lt 4800 ]; then
+            attn "vram livre" "${free_mb}MiB ociosos — o 7B precisa de ~4700; feche a sessao do Plasma ou o navegador"
         fi
     fi
 
@@ -162,6 +214,86 @@ if systemctl is-active ollama >/dev/null 2>&1; then
 else
     attn "ollama" "parado"
 fi
+
+# ─────────────────────────────────────────────────────── torneio de IAs
+section "torneio"
+
+# A ordem das checagens segue a ordem em que uma falha faz estrago: primeiro o
+# que protege o que sai, depois o que faz o fluxo funcionar.
+IDENT="$HOME/.config/rice/torneio-identidades.toml"
+if [ -f "$IDENT" ]; then
+    perm=$(stat -c %a "$IDENT")
+    n=$(grep -cE '^\s*"[^"]+"\s*=' "$IDENT" 2>/dev/null); n=${n:-0}
+    if [ "$perm" = "600" ]; then
+        pass "identidades" "$n literal(is) · fora do git · $perm"
+    else
+        fail "identidades" "permissao $perm — deveria ser 600"
+    fi
+else
+    fail "identidades" "ausente — nenhum briefing pode sair sem ela"
+fi
+
+# O arquivo versionado nao pode conter literal real. E' a garantia de que
+# publicar o ~/.rice um dia nao publica junto o nome do orientador.
+if grep -qiE '^\s*"([UNIVERSIDADE]|[DEPARTAMENTO]|[NOME]|[NOME])' "$HOME/.rice/torneio/sanitizar.toml" 2>/dev/null; then
+    fail "sanitizar.toml" "literal real num arquivo VERSIONADO"
+else
+    pass "sanitizar.toml" "so' regras, nenhum literal"
+fi
+
+VERM="$HOME/.config/rice/torneio-vermelhos.toml"
+if [ -f "$VERM" ]; then
+    nd=$(grep -cE '^\s*"[^"]+"\s*=' "$VERM" 2>/dev/null); nd=${nd:-0}
+    pass "linha vermelha" "$nd decisao(oes) marcada(s)"
+else
+    attn "linha vermelha" "ausente — vale so' o classificador do briefing"
+fi
+
+# Fumaca do modulo de privacidade: se ele parar de trocar nome por rotulo, todo
+# o resto continua parecendo funcionar.
+if python3 - <<'PY' 2>/dev/null
+import sys; sys.path.insert(0, __import__("os").path.expanduser("~/.rice/torneio"))
+import sanitizar
+o = sanitizar.sanitizar("Contato: alguem@exemplo.com em /home/usuario/x", "t")
+sys.exit(0 if "[EMAIL]" in o and "/home/" not in o else 1)
+PY
+then
+    pass "sanitizacao" "troca e-mail e caminho"
+else
+    fail "sanitizacao" "NAO esta' substituindo — nao rode torneio"
+fi
+
+for f in torneio rice-torneio; do
+    [ -x "$HOME/.rice/bin/$f" ] && pass "$f" "executavel" || fail "$f" "ausente ou sem +x"
+done
+
+# wl-clipboard e' o que arquiva a resposta que voce copia; sem ele o fluxo
+# manual vira digitar caminho de arquivo a mao.
+command -v wl-paste >/dev/null && pass "wl-clipboard" "presente" \
+    || fail "wl-clipboard" "ausente — a captura de resposta nao funciona"
+
+# grim + magick sao o vigia de tela. Faltando, tudo funciona menos o aviso.
+if command -v grim >/dev/null && command -v magick >/dev/null; then
+    pass "vigia de tela" "grim + magick"
+else
+    attn "vigia de tela" "sem grim ou magick — o alerta sonoro nao roda"
+fi
+
+navcfg=$(grep -c '^url *= *"http' "$HOME/.rice/torneio/jurados.toml" 2>/dev/null); navcfg=${navcfg:-0}
+navsem=$(grep -c '^url *= *""' "$HOME/.rice/torneio/jurados.toml" 2>/dev/null); navsem=${navsem:-0}
+if [ "$navcfg" -gt 0 ]; then
+    if [ "$navsem" -gt 0 ]; then
+        attn "juri de navegador" "$navcfg com URL · $navsem sem URL em jurados.toml"
+    else
+        pass "juri de navegador" "$navcfg com URL"
+    fi
+else
+    fail "juri de navegador" "nenhum jurado manual tem URL"
+fi
+
+command -v "${RICE_TORNEIO_NAVEGADOR:-zen-browser}" >/dev/null \
+    && pass "navegador" "${RICE_TORNEIO_NAVEGADOR:-zen-browser}" \
+    || fail "navegador" "${RICE_TORNEIO_NAVEGADOR:-zen-browser} nao esta' no PATH"
 
 # ─────────────────────────────────────────────────────── seguranca
 section "seguranca"

@@ -13,7 +13,7 @@ themes/<nome>.toml  ──(templates)──>  ~/.config/*  ──(hooks + OSC)�
 
 ```bash
 rice list           # temas disponiveis, com swatch de cores
-rice set nocturne   # aplica
+rice set ember      # aplica
 rice next / prev    # anda no ciclo
 rice random         # sorteia outro
 rice undo           # volta ao anterior
@@ -112,14 +112,43 @@ Claude Code nao mudam de comportamento. O `fish` e' lancado pelo Ghostty via
 | Tecla | Acao |
 |---|---|
 | `Super`+`Enter` | terminal |
-| `Super`+`R` | launcher |
+| `Super`+`Espaco` | grade de aplicativos, com busca |
+| `Super`+`R` | abrir pelo nome, numa linha so' |
 | `Super`+`T` / `Shift`+`T` | proximo / anterior tema |
+| as 3 bolinhas da barra | clique: lista de temas · roda: ciclar · meio: sortear |
 | `Super`+`A` | Jarvis por texto |
 | `Super`+`V` (segurar) | Jarvis por voz |
 | `Super`+`Q` | fecha janela · `Super`+`Shift`+`Q` sai |
+| `Super`+`G` / `Shift`+`G` | organizar em grade / soltar todas |
 | `Super`+`1`..`0` | workspaces |
 | `Super`+`C` | historico de area de transferencia |
-| `Print` | recorte de tela |
+| `Super`+`Shift`+`S` | recorte de tela, com anotacao |
+| `Super`+`Shift`+`Print` | recorte para arquivo (caminho no clipboard) |
+
+## Area de trabalho
+
+Tres pecas da comunidade, vestidas com a paleta do tema pelo mesmo motor de
+templates que veste o terminal e a barra:
+
+| Peca | O que e' | Vestida por |
+|---|---|---|
+| **nwg-dock-hyprland** | dock na base, apps fixados + janelas abertas | `templates/dock.tmpl` |
+| **nwg-drawer** | grade de aplicativos em tela cheia, com busca | `templates/drawer.tmpl` |
+| **hyprbars** | barra de titulo com os tres botoes, em toda janela | `hypr/hyprland.lua` |
+
+O dock vive na camada `bottom`: fica na area de trabalho e qualquer janela
+passa por cima dele — um navegador em tela cheia o cobre de verdade.
+
+Fixar e soltar aplicativo e' botao direito, no dock ou na grade. Os dois
+arquivos ficam em `~/.cache/` e guardam **nomes de arquivo** `.desktop`
+(`zen.desktop`), nao caminhos completos: com caminho, os dois aceitam a
+entrada e mostram a fileira vazia, sem reclamar.
+
+O hyprbars e' plugin, entao depende da versao do compositor. O pacote
+(`hyprland-plugin-hyprbars`) declara `hyprland>=0.56.0 <0.57.0`, o que faz o
+pacman bloquear um upgrade que dessincronizaria os dois. Se mesmo assim ele
+nao carregar, o `rice-doctor` avisa em vermelho — sem barra, nenhuma janela
+tem botao de fechar.
 
 ## Jarvis
 
@@ -145,7 +174,7 @@ rice-doctor      # estado do ambiente inteiro
 
 ```bash
 rice-shot saida.png                       # a barra, no tema atual
-rice-shot menu.png gojo apps toggle       # troca de tema e abre um painel
+rice-shot ajuda.png gojo help toggle      # troca de tema e abre um painel
 rice-shot energia.png "" power toggle
 ```
 
@@ -203,10 +232,15 @@ torneio briefing <ID> --so-preview   # mostra o que sairia; NAO envia nada
 torneio novo <ID> [--jurados a,b,c] [--rounds 1|2]
 torneio estado [<ID>]                # lista, ou detalha um
 torneio retomar <ID>                 # continua de onde parou
-torneio jurados                      # quem joga e se a chave existe
+torneio jurados                      # quem joga, por qual via, e se da' para usar
+
+rice-torneio estado | janelas | copiar <jurado> | alerta | cancelar
 ```
 
-Submete a mesma decisao a tres modelos e os faz convergir em rodadas:
+Ou `Super + D`, que abre o widget: escolher a decisao entre as abertas da tese,
+marcar quem julga, e conduzir dali.
+
+Submete a mesma decisao a varios modelos e os faz convergir em rodadas:
 
     briefing -> round 1 -> round 2 [-> 2.1] -> votacao -> FINAL.md
 
@@ -217,22 +251,94 @@ deteccao heuristica. Estado numa pasta por decisao em
 **O sistema entrega `FINAL.md` e PARA.** Nada entra no `DECISION_REGISTER` sem
 ato humano.
 
+### Tres vias, e a do meio e' a principal
+
+| via | quem | como responde |
+|---|---|---|
+| `local` | Claude | `claude -p` dentro do repositorio, travado em leitura |
+| `navegador` | Gemini, ChatGPT, Kimi, Qwen, MiMo | o sistema prepara o texto, **voce cola** |
+| `api` | sobra dos experimentos | chave propria; nao e' o caminho |
+
+O juri de navegador existe por duas razoes. Pela web voce usa os modelos
+completos — Gemini 3.1 Pro, GPT-5, Kimi K3 — de graca, enquanto por API os
+mesmos custariam caro ou nem existem em tier gratuito. E o custo em dinheiro
+fica **zero**, que foi o que decidiu a arquitetura.
+
+**Nada aqui interage com servico nenhum.** O sistema poe texto no clipboard,
+abre janelas do compositor, le arquivos e compara pixels da propria tela. Quem
+cola e envia e' voce, em toda rodada — e e' isso que separa este caminho da
+automacao de web UI, que continua recusada (veja abaixo).
+
+### O fluxo, na pratica
+
+1. `Super + D` -> escolha a decisao e os jurados -> **abrir torneio**.
+2. O briefing e' gerado, classificado e auditado. Em vermelho, para aqui: o
+   texto nao sai da maquina.
+3. **Abrir as abas** -> um workspace `torneio` com uma janela por jurado, no
+   perfil do navegador que voce configurou.
+4. Para cada jurado: **copiar** -> a aba e' focada, voce cola e envia.
+5. Quando cada IA termina de responder, um alerta sonoro avisa. Voce clica no
+   botao de copiar da resposta e ela e' **arquivada sozinha** no lugar certo —
+   quem decide de quem e' a resposta e' a janela que estava focada.
+6. Round 2 em diante o texto a colar e' **so' a mensagem nova**: o briefing e a
+   resposta anterior ja' estao no historico daquela conversa.
+
+A rodada e' paralela: os prompts dos tres saem juntos, para voce colar nas tres
+abas e ir fazer outra coisa em vez de esperar uma terminar por vez.
+
 ### Privacidade
 
 O `CLAUDE.md` do vault da tese classifica conteudo de tese como T1 e manda
 "Claude only". O torneio abre uma **excecao nomeada e delimitada**, registrada
-em `hub/adr/ADR-021-torneio-ia-excecao-privacidade.md` do proprio vault: so' o
-briefing sanitizado sai, nunca arquivo bruto.
+em `hub/adr/ADR-021-torneio-ia-excecao-privacidade.md` do proprio vault.
+Proposta de emenda para o transporte por navegador em
+`torneio/ADR-021-emenda-proposta.md`.
 
-A sanitizacao (`torneio/sanitizar.py` + `sanitizar.toml`) roda sempre e nao tem
-sinalizador para desligar. Antes do primeiro torneio real, rode
-`torneio briefing <ID> --so-preview` e leia o texto — ele mostra tambem o que
-foi removido, que e' invisivel por construcao.
+Sao cinco camadas, e nenhuma garante nada sozinha:
 
-Na pratica ha' duas camadas: o gerador do briefing ja' recebe instrucao de
-reescrever sem nomes, instituicoes ou caminhos, e a sanitizacao e' a rede de
-seguranca embaixo. Se o `--so-preview` disser "nenhuma regra disparou", isso
-costuma significar que a primeira camada trabalhou — nao que a segunda falhou.
+1. **O briefing e' GERADO no nivel de abstracao certo** — numeros do seu
+   trabalho saem por faixa ("duas a tres centenas"), nao por valor. Isto e'
+   diferente de gerar rico e censurar depois, que foi como comecou.
+2. **Classificacao por decisao** em verde / amarelo / vermelho. Em vermelho o
+   juri externo e' recusado pelo codigo, nao por disciplina.
+3. **Lista vermelha declarada** (`~/.config/rice/torneio-vermelhos.toml`) que
+   SOBE o nivel quando a classificacao erra para baixo, e nunca desce. Casa por
+   identificador de decisao **e** por padrao no texto — o que pega a decisao
+   tecnica que puxa material sensivel por dependencia.
+4. **Substituicao de literais + detector de sobreviventes** (`sanitizar.py`). O
+   detector nao remove nada: aponta nome proprio que passou, porque o
+   substituidor so' conhece o que foi listado e o perigo mora no que ninguem
+   listou.
+5. **Auditoria adversarial** (`auditor.py`): um segundo processo, **sem acesso
+   ao repositorio**, recebe so' o texto final e tenta reconstruir instituicao,
+   pessoa, achado inedito e participantes. Pega o que regra nao pega, que e'
+   inferencia — area + tipo de instituicao + regiao + ano + tamanho de amostra
+   identifica melhor que um nome.
+
+A garantia e' a sexta: **voce le' antes de colar**
+(`torneio briefing <ID> --so-preview`). As cinco existem para que ler seja
+viavel e para que o que chega ate' voce ja' esteja quase certo.
+
+**Literal real nunca entra em arquivo versionado.** `~/.rice` e' repositorio, e
+um dia pode ganhar um remoto: um arquivo cujo proposito e' proteger o nome do
+orientador nao pode ser o arquivo que publica o nome do orientador. Os nomes
+moram em `~/.config/rice/torneio-identidades.toml`, permissao 600, junto do
+`secrets.env`. O `sanitizar.toml` versionado tem so' regras.
+
+### Dois riscos que so' existem no navegador
+
+**Acumulacao.** 117 decisoes na mesma conta, ao longo de meses: cada briefing
+pode ser anonimo e o conjunto nao ser. Contra isso valem chat novo a cada
+decisao, rotulos de entidade salgados por decisao — `[COORTE·a3f1]` num torneio,
+`[COORTE·9d02]` no seguinte — e historico/treino desligados na conta. O sal
+ajuda na margem; nao e' a defesa principal.
+
+**Atribuicao.** Numa conta pessoal, o conteudo fica amarrado a voce mesmo
+perfeitamente anonimizado. Por isso o perfil de navegador do torneio e'
+separado.
+
+E o clipboard: briefing e respostas passam por ele, e um gerenciador de
+historico guarda ambos. E' local, mas nao e' invisivel.
 
 ### O jurado Claude roda travado
 
@@ -250,10 +356,14 @@ trava. Foram necessarias tres camadas, cada uma descoberta por teste:
 
 Verificar a qualquer momento: pedir ao jurado que liste as ferramentas dele.
 
-### Por que nao ha' jurado por navegador
+### Automacao de web UI: continua recusada
 
-A especificacao original previa dirigir a interface web do Gemini. Nao foi
-construido, por dois motivos independentes:
+Ha' uma diferenca que o nome "jurado por navegador" pode confundir. O que existe
+e' **assistencia a um humano que cola**. O que nao existe, e nao vai existir
+aqui, e' **dirigir a interface web** — clicar, digitar e enviar por script.
+
+A especificacao original previa dirigir a interface do Gemini. Nao foi
+construida, por dois motivos independentes:
 
 - **Tecnico:** o Claude Code desliga a integracao com o Chrome quando autentica
   por chave de API ou token de servico — que e' o que um job de madrugada usa.
@@ -263,19 +373,38 @@ construido, por dois motivos independentes:
   ("interact with ... in an automated manner"), Kimi §4.6(e) (scripts para
   "simular operacao manual").
 
-E nao ha' ganho de capacidade a perder: `qwen3.8-max` e `kimi-k3` estao ambos
-nas APIs oficiais, com o mesmo contexto de 1M e o mesmo raciocinio estendido do
-chat web. O que a interface oferece a mais e' andaime agentico, nao modelo
-melhor.
+O desenho original pedia ainda cadencia humana, jitter e nunca-headless — que
+e', por definicao, fazer automacao parecer humana para nao ser detectada. Essa
+camada nao foi construida e o caminho atual nao precisa dela, porque nao ha' o
+que disfarcar.
+
+**Se algum dia alguem acrescentar envio automatico, a condicao cai e a excecao
+do ADR-021 cai junto.**
+
+### Vigia de tela: como o alerta sabe que terminou
+
+Nao le' a pagina. Compara **pixels** da regiao que a janela ocupa: `grim`
+recorta pela geometria que o `hyprctl` informa, reduz a 48x48 em cinza, e
+compara com o quadro anterior.
+
+"Terminou" tem duas partes, e a primeira evita o erro obvio: a regiao precisa ter
+**mudado** desde que o jurado entrou em espera — prova de que a resposta comecou
+— e so' entao ficar parada por alguns segundos seguidos. Se voltar a mudar
+depois do aviso, o alerta se retrata em silencio e volta a valer no fim de
+verdade.
+
+Limiar de 0,05 na diferenca media por pixel. Medido: cursor piscando da' 0,001;
+uma linha nova de texto da' 0,84. Ajustavel por `RICE_TORNEIO_LIMIAR`.
+
+**Limitacao honesta:** workspace escondido nao e' renderizado, e sem
+renderizacao nao ha' pixel para comparar. O vigia so' funciona com o workspace
+do torneio visivel. Com dois monitores isso nao atrapalha; com um, voce pode
+olhar para o lado, mas nao trocar de workspace.
 
 ### Agendamento
 
-```bash
-systemctl --user enable --now rice-torneio.timer
-```
-
-02:30 com dispersao de 40 min, **uma decisao por noite**, e deliberadamente sem
-`Persistent=true`: se a maquina estava desligada, o torneio daquela noite se
-perde em vez de disparar no meio do dia seguinte. Se ja' ha' um `FINAL.md`
-aguardando aprovacao, o noturno nao abre outro — documento que ninguem leu nao
-ataca gargalo, so' o desloca.
+Nao ha' timer instalado, e o `torneio noturno` **recusa jurado de navegador**:
+as tres da manha o transporte manual esperaria as quatro horas do tempo limite e
+abortaria a decisao. Na pratica, um torneio sem voce hoje roda com o Claude
+sozinho — o que vale alguma coisa, mas nao e' deliberacao: nao ha' com quem
+discordar.

@@ -32,6 +32,23 @@ FAST_MODEL = "qwen2.5:3b"
 # de segundos para dezenas de segundos.
 NUM_CTX = 4096
 
+# TODAS as camadas na GPU.
+#
+# Medido em 24/08/2026, com a sessao grafica ocupando VRAM: deixado por conta
+# propria, o Ollama coloca 26 das 29 camadas na GPU e deixa 1,1GB de VRAM
+# SOBRANDO. As 3 camadas na CPU custam latencia em toda pergunta, e a memoria
+# que ele guardou nao e' usada por ninguem. Forcando, o modelo carrega inteiro
+# (4,6GB, 100% GPU) e ainda sobram ~580MB — e isso com o Plasma ligado ao mesmo
+# tempo, que e' o pior caso.
+#
+# 999 e' o idioma do Ollama para "todas": ele corta no numero real de camadas,
+# entao o valor continua certo se o modelo mudar de tamanho.
+#
+# LIMITE: isto so' vale porque o Jarvis usa modelos que CABEM (o 7B e o 3B).
+# Se um dia MODEL apontar para algo como o phi4:14b (9GB), esta linha vira uma
+# tentativa de enfiar 9GB numa placa de 6 — tire-a junto com a troca.
+NUM_GPU = 999
+
 SYSTEM_PROMPT = """\
 Voce e' o Jarvis, assistente local do Gustavo, rodando na maquina dele.
 Responda SEMPRE em portugues do Brasil, de forma curta e direta.
@@ -237,7 +254,7 @@ class Agent:
                     model=self.model,
                     messages=self.history,
                     tools=TOOL_SCHEMAS,
-                    options={"num_ctx": NUM_CTX, "temperature": 0.4},
+                    options={"num_ctx": NUM_CTX, "num_gpu": NUM_GPU, "temperature": 0.4},
                 )
             except Exception as exc:
                 yield Event("error", text=f"o modelo nao respondeu: {exc}")
@@ -330,7 +347,7 @@ class Agent:
             import ollama
             reply = ollama.chat(
                 model=self.model, messages=self.history,
-                options={"num_ctx": NUM_CTX, "temperature": 0.3},
+                options={"num_ctx": NUM_CTX, "num_gpu": NUM_GPU, "temperature": 0.3},
             )
             self.history.append(reply["message"])
             yield Event("text", text=(reply["message"].get("content") or "").strip())
