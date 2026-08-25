@@ -94,6 +94,14 @@ def _carregar() -> dict:
 
     for tabela in ("nomes", "instituicoes", "entidades"):
         regras[tabela] = ident.get(tabela, {})
+
+    # Substituicoes vindas de fora do git entram DEPOIS das versionadas, e a
+    # ordem importa: a regra generica de caminho (`/home/<usuario>` -> `~`) tem
+    # de rodar antes de uma regra que case com a forma ja encurtada.
+    regras["substituicoes"] = {
+        **regras.get("substituicoes", {}),
+        **ident.get("substituicoes", {}),
+    }
     return regras
 
 
@@ -138,13 +146,15 @@ def sanitizar(texto: str, semente: str = "") -> str:
     #    virava "login@[DEPARTAMENTO].[UNIVERSIDADE].br" — o dominio era
     #    trocado, a regex de e-mail deixava de casar, e o LOGIN saia intacto.
     #
-    #    (O exemplo acima e' sintetico DE PROPOSITO. A versao anterior deste
-    #    comentario trazia um endereco real, com pessoa e instituicao — dentro
-    #    de um arquivo versionado, que e' precisamente o que este modulo existe
-    #    para impedir. Encontrado em 25/08/2026, ao revisar o repositorio para
-    #    publicacao. Comentario tambem e' texto que sai da maquina.) Trocar o endereco inteiro por [EMAIL] antes de mexer em
-    #    qualquer nome elimina a classe inteira do problema, e de quebra pega
-    #    enderecos formados pelo proprio nome ("nome.sobrenome@...").
+    #    Trocar o endereco inteiro por [EMAIL] antes de mexer em qualquer nome
+    #    elimina a classe inteira do problema, e de quebra pega enderecos
+    #    formados pelo proprio nome da pessoa ("nome.sobrenome@...").
+    #
+    #    (Os exemplos deste bloco sao SINTETICOS de proposito. A versao anterior
+    #    trazia um endereco real, com pessoa e instituicao, dentro de um arquivo
+    #    versionado: precisamente o que este modulo existe para impedir.
+    #    Encontrado em 25/08/2026, ao revisar o repositorio para publicacao.
+    #    Comentario tambem e' texto que sai da maquina.)
     #
     #    O risco que esta ordem poderia trazer — regex ampla fatiando um nome
     #    pela metade — nao existe aqui: nenhum destes padroes casa com nome de
@@ -157,9 +167,9 @@ def sanitizar(texto: str, semente: str = "") -> str:
 
     # 3) Nomes, instituicoes e entidades: literais especificos.
     #
-    #    Ordem por tamanho decrescente dentro de cada tabela: sem isso,
-    #    "[UNIVERSIDADE]" trocado antes de "[UNIVERSIDADE]" deixaria
-    #    o nome por extenso intacto no texto.
+    #    Ordem por tamanho decrescente dentro de cada tabela: sem isso, uma
+    #    sigla trocada antes do nome por extenso que ela abrevia deixaria o
+    #    nome longo intacto no texto.
     salgar = regras.get("sal", {}).get("ligado", True) and bool(semente)
     alvo_do_sal = regras.get("sal", {}).get("salgar_apenas", "entidades")
     for tabela in ("nomes", "instituicoes", "entidades"):

@@ -26,7 +26,9 @@ fim    = "<!-- /NAO-EXPORTAR -->"
 # Caminhos locais primeiro: revelam nome de usuario, estrutura de disco e, por
 # tabela, o nome do repositorio.
 '/home/[a-zA-Z0-9_.-]+' = "~"
-'~/vault'  = "o repositorio"
+# Caminhos que nomeiam pastas suas ficam FORA do git, junto dos outros
+# literais, em ~/.config/rice/torneio-identidades.toml, tabela
+# [substituicoes]. Este arquivo so' guarda regra generica.
 
 # Identificadores de processo, protocolo de etica e documento pessoal.
 # O CAAE e' o numero do projeto no sistema CEP/CONEP: identifica instituicao,

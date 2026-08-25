@@ -235,11 +235,32 @@ fi
 
 # O arquivo versionado nao pode conter literal real. E' a garantia de que
 # publicar o ~/.rice um dia nao publica junto o nome do orientador.
-if grep -qiE '^\s*"([UNIVERSIDADE]|[DEPARTAMENTO]|[NOME]|[NOME])' "$HOME/.rice/torneio/sanitizar.toml" 2>/dev/null; then
-    fail "sanitizar.toml" "literal real num arquivo VERSIONADO"
-else
-    pass "sanitizar.toml" "so' regras, nenhum literal"
-fi
+#
+# A lista de literais vem do arquivo FORA do git. A versao anterior desta
+# checagem trazia os literais escritos aqui dentro — sigla da instituicao,
+# departamento e dois nomes proprios — dentro do proprio script versionado que
+# afirmava nao haver literal versionado. Encontrado em 25/08/2026.
+python3 - "$HOME/.rice/torneio/sanitizar.toml" "$IDENT" <<'PYLIT' 2>/dev/null
+import pathlib, sys, tomllib
+regras = pathlib.Path(sys.argv[1]).read_text().lower()
+ident = pathlib.Path(sys.argv[2])
+if not ident.exists():
+    raise SystemExit(2)
+with ident.open("rb") as fh:
+    d = tomllib.load(fh)
+literais = []
+for tabela in ("nomes", "instituicoes", "entidades", "substituicoes"):
+    for chave, valor in (d.get(tabela) or {}).items():
+        literais += [str(chave), str(valor)]
+# 4 caracteres e' o piso: abaixo disso a chance de casar por acaso e' alta.
+vazou = [x for x in literais if len(x) >= 4 and x.lower() in regras]
+raise SystemExit(1 if vazou else 0)
+PYLIT
+case $? in
+    0) pass "sanitizar.toml" "so' regras, nenhum literal" ;;
+    1) fail "sanitizar.toml" "literal real num arquivo VERSIONADO" ;;
+    *) attn "sanitizar.toml" "sem a lista de identidades, nao da' para afirmar" ;;
+esac
 
 VERM="$HOME/.config/rice/torneio-vermelhos.toml"
 if [ -f "$VERM" ]; then

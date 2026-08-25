@@ -25,7 +25,7 @@ read_only = ' '
 read_only_style = 'red'
 
 [directory.substitutions]
-'~/vault' = ' claude'
+'~/vault' = '  vault'
 '~/lugo-bots' = ' lugo-bots'
 '~/.rice' = ' rice'
 'Documentos' = ' Documentos'
