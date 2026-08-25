@@ -1,0 +1,131 @@
+# Pendências
+
+O que ficou em aberto, com contexto suficiente para retomar sem reler o
+histórico. Ordenado por quem precisa agir, não por importância.
+
+Última revisão: 25/08/2026.
+
+---
+
+## Decisões que são suas
+
+Nada aqui está quebrado. São escolhas com custo, e a escolha é sua.
+
+### Serviço de segredos — hoje não existe
+O KWallet foi desligado em 25/08/2026 porque guardava **apenas** o token
+inválido do `gh` e ficava pedindo senha para destrancar um cofre vazio. Sob o
+Hyprland o diálogo dele abre sem janela-pai e some atrás das outras janelas.
+
+Enquanto nada precisar de cofre, tudo bem — o git usa o helper `store`, o Zen
+tem banco próprio. Se um dia quiser (por exemplo, para o `gh` guardar token
+cifrado), vai precisar de um chaveiro que funcione fora do Plasma, com agente
+que mostre o desbloqueio. Backup do conteúdo antigo em `~/.rice-backup-carteira/`;
+reverter é `Enabled=true` no `~/.config/kwalletrc`.
+
+### Suspensão está mascarada
+`sleep.target`, `suspend.target` e `hibernate.target` são links para `/dev/null`
+desde **21/05/2026**, antes deste projeto. Vale para o Plasma também, então não
+é lacuna do Hyprland. Provavelmente foi por causa da NVIDIA travando ao voltar.
+O menu de energia já esconde o botão sozinho quando o logind diz que não pode.
+
+### Criptografia de disco
+Nenhuma partição LUKS. É o único item desta lista que muda de verdade o
+resultado do cenário "levaram meu computador" — nenhuma tela de login protege
+dados em repouso. Projeto à parte, invasivo.
+
+### Remover o Plasma
+Custa ~184 MiB de disco e nada mais: parado, não consome RAM, VRAM nem boot.
+Recomendação: usar uma semana como único desktop antes de decidir. Se for
+remover, é em etapas — trocar `polkit-kde-agent` por `hyprpolkitagent`, trocar o
+tema do SDDM (o `eos-breeze-sddm` depende de `plasma-workspace`), e preservar
+Dolphin, Okular e kwallet explicitamente.
+
+### `thesis/prazos.toml` impede o repositório virar público
+Sete prazos da sua candidatura, com sigla e data. Está no histórico desde o
+commit `57310fb`, então apagar o arquivo hoje não o tira dos commits antigos —
+exigiria reescrever o histórico, o que troca todos os hashes. Sem problema
+enquanto o repositório for privado.
+
+---
+
+## Torneio — falta só o seu lado
+
+O sistema está pronto; o roteiro completo está em `torneio/ROTEIRO.md`.
+
+1. **Contas dedicadas** no ChatGPT e no Gemini, dentro do perfil `torneio` do
+   Zen (`rice-zen-torneio`), com treino e histórico **desligados** em cada
+   serviço. É a defesa contra acumulação — 53 decisões na mesma conta ao longo
+   de meses identificam mesmo quando cada peça é anônima.
+2. **Revisar as duas listas fora do git**: `~/.config/rice/torneio-identidades.toml`
+   (12 literais) e `torneio-vermelhos.toml` (4 decisões). Leia procurando o que
+   **não** está lá.
+3. **Decidir sobre a emenda do ADR-021** (`torneio/ADR-021-emenda-proposta.md`).
+   Aplicar significa editar o ADR dentro do vault, e isso é ato seu.
+4. **Rodar o primeiro torneio**. Sugestão de decisão para estrear: `3.1`
+   (padrão matemático unificado) — engenharia e escrita, sem dado de
+   participante e sem achado inédito.
+5. Sobrou um torneio `1.3` em `AGUARDANDO_APROVACAO` desde 21/08. Se era teste,
+   ignore; se não, o `FINAL.md` dele está esperando leitura.
+
+---
+
+## Funcionalidades que faltam
+
+### OSD de volume (Parte B4)
+Não existe indicador na tela ao mudar o volume. Junto vinha a ideia do medidor
+VU estéreo na barra.
+
+### Wallpapers por imagem e por vídeo
+O terreno já está levantado: `qt6-multimedia` e `qt6-multimedia-ffmpeg` estão
+instalados com `QtMultimedia/Video.qml`, então dá para tocar vídeo dentro do
+`Wallpaper.qml` sem processo extra, herdando a pausa que já existe em tela
+cheia. **Falta o material**: as imagens baixadas do Pinterest são miniaturas
+(736×1308, 735×410, 720×1273) e não servem em 1920×1080.
+
+### A pasta `art/` está vazia
+Nenhum PNG. O `composeArt` dos shaders fica inerte e o Quickshell avisa a cada
+troca de tema (`Cannot open: .../art/<tema>.png`). Ou geramos a arte, ou o
+`Wallpaper.qml` deveria calar o aviso quando o arquivo não existe.
+
+### Fase 8 — SSD e Windows
+O item grande que nunca começou.
+
+---
+
+## Dívidas técnicas conhecidas
+
+### ThemePicker duplica se houver um segundo monitor
+`Bar` é instanciado por tela (`Variants` sobre `Quickshell.screens`), e o
+`ThemePicker` mora dentro dele — com duas telas, dois `IpcHandler` com o mesmo
+alvo `tema`, e o segundo é ignorado. Hoje é inofensivo porque só há um monitor;
+se você plugar outro, o seletor precisa sair do `Bar` para o `shell.qml`.
+
+### `docs/arquitetura.html` documenta `--verify-config` como validador
+Ele dá **falso positivo** com plugin carregado: acusa `plugin.hyprbars.*` como
+chave desconhecida e sai com código 1, enquanto o compositor em execução aceita
+a mesma config. A verificação boa é `hyprctl configerrors` na sessão viva. O
+documento precisa dizer isso.
+
+### Clique numa janela sob o Zen maximizado — não confirmado
+O botão verde deixou de usar o modo tela cheia do compositor (`rice-maximize`),
+o que **pode** ter resolvido. Medi que o clique-para-focar comum funciona, mas o
+seu cenário específico ainda não foi reproduzido. Se voltar a acontecer, dá para
+medir com injeção de entrada (`ydotool`, já instalado; o daemon fica desligado).
+
+---
+
+## Candidatos a issue no Hyprland
+
+Dois sobreviveram à triagem de 25/08/2026, com reprodução isolada e número.
+Nenhum enviado ainda.
+
+1. **`hyprctl descriptions` nunca reporta `true` em opção booleana.**
+   0 de 174 booleanas trazem `current: true`, sendo que 68 têm `default: true`.
+   75 divergem do `getoption`, todas na mesma direção. Repro de um comando.
+2. **`--verify-config` acusa chave de plugin válida como desconhecida.**
+   Config mínima de três linhas reproduz; o compositor aceita a mesma chave.
+
+Um terceiro ficou de fora por falta de experimento de controle: o bind de
+soltura em `Alt_L` dispara de forma intermitente (0 em 5 sem `non_consuming`,
+~1 em 3 com ele). Falta saber se ele é confiável quando **não** existe um
+Alt+Tab competindo pelo mesmo modificador.

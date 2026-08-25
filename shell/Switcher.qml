@@ -97,18 +97,22 @@ Scope {
                                  ? root.lista[root.indice] : null
 
     // ── CLASSE DA JANELA -> ICONE ────────────────────────────────────────────
-    // `DesktopEntries.heuristicLookup("zen")` devolve nulo, mesmo com o
-    // /usr/share/applications/zen.desktop declarando `StartupWMClass=zen` e
-    // `Icon=zen-browser`. Testado nos dois arquivos (o do sistema e o nosso):
-    // o icone saia como engrenagem generica, que e' o
-    // "application-x-executable" do tema.
+    // O mapa e' montado a partir de `startupClass` (o StartupWMClass do arquivo
+    // .desktop), com acesso DECLARATIVO a `DesktopEntries.applications`.
     //
-    // O Ghostty funcionava por coincidencia: a classe dele
-    // (`com.mitchellh.ghostty`) e' IGUAL ao nome do icone, entao o palpite de
-    // ultimo recurso acertava.
+    // O "declarativo" nao e' estilo, e' o que faz funcionar. O
+    // `DesktopEntries` do Quickshell carrega sob demanda: enquanto ninguem se
+    // liga a `applications`, a lista fica VAZIA e qualquer
+    // `heuristicLookup(...)` chamado de dentro de uma funcao devolve nulo.
     //
-    // Aqui montamos o mapa na mao, a partir do campo que existe justamente
-    // para isto: `startupClass`, que e' o StartupWMClass do arquivo .desktop.
+    // Foi o que me enganou em 25/08/2026: o icone do Zen saia como engrenagem
+    // generica e eu conclui que o `heuristicLookup` estava quebrado. Nao esta.
+    // Verificado com uma sonda isolada, fora deste projeto: com um binding
+    // declarativo forcando a carga (57 entradas indexadas),
+    // `heuristicLookup("zen")` devolve `icon=zen-browser` certinho. O bug era
+    // meu, consultando um modelo que ainda nao existia.
+    //
+    // Este mapa resolve porque ele proprio e' o binding que forca a carga.
     readonly property var mapaIcones: {
         const m = {};
         const apps = DesktopEntries.applications ? DesktopEntries.applications.values : [];
