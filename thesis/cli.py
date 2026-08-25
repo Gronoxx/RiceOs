@@ -109,16 +109,32 @@ def cmd_prazos(_args: list[str]) -> int:
             print(f"    {RED}{v['id']:<10} {v['dias']:+5d}d{RESET}  {v['titulo'][:58]}")
         print()
 
-    print(f"  {BOLD}prazos{RESET}")
-    for p in data.get("prazos", []):
-        days = p["dias"]
-        if days < 0:
-            continue
-        # RESET só quando houve cor: senão sobra escape órfão na saída.
-        color = RED if days <= 14 else (YELLOW if days <= 45 else "")
-        end = RESET if color else ""
-        print(f"    {color}{p['sigla']:<10} {days:+5d}d{end}  {DIM}{p['data']}{RESET}"
-              f"  {p['titulo'][:52]}")
+    futuros = [p for p in data.get("prazos", []) if p["dias"] >= 0]
+    if futuros:
+        print(f"  {BOLD}prazos{RESET}")
+        for p in futuros:
+            days = p["dias"]
+            # RESET só quando houve cor: senão sobra escape órfão na saída.
+            color = RED if days <= 14 else (YELLOW if days <= 45 else "")
+            end = RESET if color else ""
+            print(f"    {color}{p['sigla']:<10} {days:+5d}d{end}  {DIM}{p['data']}{RESET}"
+                  f"  {p['titulo'][:52]}")
+    else:
+        # Silêncio aqui seria pior que erro: quem clonou o repositório veria uma
+        # seção vazia e concluiria que a ferramenta está quebrada. Diga qual é o
+        # caso e onde criar o arquivo.
+        #
+        # E note a diferença deliberada em relação ao sanitizar.py, que falha
+        # FECHADO sem a lista dele: aquele, sem os literais, vazaria. Este não
+        # publica nada, então travar seria só estorvo.
+        import gerar
+        if gerar.DEADLINES.is_file():
+            print(f"  {DIM}nenhum prazo futuro configurado{RESET}")
+        else:
+            print(f"  {BOLD}prazos{RESET}")
+            print(f"    {DIM}nenhum prazo configurado.{RESET}")
+            print(f"    {DIM}copie thesis/prazos.example.toml para{RESET}")
+            print(f"    {DIM}{gerar.DEADLINES}{RESET}")
 
     mob = [m for m in data.get("mobilidade", []) if m.get("days") is not None and m["days"] >= 0]
     if mob:

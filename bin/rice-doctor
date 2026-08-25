@@ -319,6 +319,28 @@ command -v "${RICE_TORNEIO_NAVEGADOR:-zen-browser}" >/dev/null \
     || fail "navegador" "${RICE_TORNEIO_NAVEGADOR:-zen-browser} nao esta' no PATH"
 
 # ─────────────────────────────────────────────────────── seguranca
+# ─────────────────────────────────────────────────────── tese
+section "tese"
+
+# Mesmo padrao do torneio: o dado real mora fora do git. A diferenca e' o que a
+# ausencia significa. Sem a lista de identidades, o sanitizador VAZARIA, entao
+# ali faltar e' falha. Aqui nao sai nada da maquina: faltar e' so' relatorio sem
+# prazos, e quem clonou o repositorio comeca exatamente assim. Por isso aviso, e
+# nao problema.
+PRAZOS="$HOME/.config/rice/thesis-prazos.toml"
+if [ -f "$PRAZOS" ]; then
+    n=$(python3 -c "
+import tomllib, sys
+try:
+    with open('$PRAZOS','rb') as fh: print(len(tomllib.load(fh).get('prazo', [])))
+except Exception: print('?')
+" 2>/dev/null)
+    perm=$(stat -c %a "$PRAZOS" 2>/dev/null)
+    pass "prazos" "$n prazo(s) · fora do git · $perm"
+else
+    attn "prazos" "ausente — copie thesis/prazos.example.toml para $PRAZOS"
+fi
+
 section "seguranca"
 if grep -q "GITHUB_TOKEN" ~/.bashrc 2>/dev/null; then
     fail "token exposto" "GITHUB_TOKEN em texto plano no ~/.bashrc"

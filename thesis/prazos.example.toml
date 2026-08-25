@@ -1,0 +1,26 @@
+# Exemplo do formato de prazos. COPIE para ~/.config/rice/thesis-prazos.toml e
+# edite: o arquivo real nao e' versionado.
+#
+# Por que fora do git: prazo de candidatura nao e' identificador, e por isso
+# nenhuma varredura de literal o encontra — mas ele conta a quem le para onde
+# voce se candidatou, quando, e qual e' o plano B. Muda de valor conforme o
+# leitor. Ver PENDENCIAS.md.
+#
+# Mesmo idioma dos themes/*.toml: uma tabela por item, campos nomeados.
+# `sigla` e' a etiqueta curta na tela, `data` aceita data simples ou com fuso,
+# `titulo` e' a linha que aparece no relatorio.
+
+[[prazo]]
+sigla  = "REV"
+data   = "2027-03-15T23:59:00-03:00"   # 23:59 no fuso local
+titulo = "Exemplo de prazo com hora e fuso explicitos"
+
+[[prazo]]
+sigla  = "DOC"
+data   = "2027-04-01"
+titulo = "Exemplo de prazo com data simples, sem hora"
+
+[[prazo]]
+sigla  = "PLANEJAMENTO-LONGO"
+data   = "2027-06-30"
+titulo = "Exemplo de sigla longa, para conferir o alinhamento da coluna"

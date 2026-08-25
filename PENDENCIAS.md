@@ -40,11 +40,24 @@ remover, é em etapas — trocar `polkit-kde-agent` por `hyprpolkitagent`, troca
 tema do SDDM (o `eos-breeze-sddm` depende de `plasma-workspace`), e preservar
 Dolphin, Okular e kwallet explicitamente.
 
-### `thesis/prazos.toml` impede o repositório virar público
-Sete prazos da sua candidatura, com sigla e data. Está no histórico desde o
-commit `57310fb`, então apagar o arquivo hoje não o tira dos commits antigos —
-exigiria reescrever o histórico, o que troca todos os hashes. Sem problema
-enquanto o repositório for privado.
+### `thesis/prazos.toml`: resolvido em 25/08/2026
+Era um bloqueador. Sete prazos de candidatura, com sigla, data e descrição,
+versionados e presentes no histórico.
+
+Não é identificador, e por isso nenhuma varredura de literal o encontrava. O que
+ele conta é estratégia: para onde a candidatura foi enviada, quando a formatura
+se ratifica, qual é o plano B. Muda de valor conforme quem lê, e o README em
+inglês existe justamente para ser lido por avaliador de programa de pesquisa.
+
+Aplicado o padrão que este repositório já usava para o torneio: o dado real mora
+fora do git, em `~/.config/rice/thesis-prazos.toml`. O formato ficou em
+`thesis/prazos.example.toml`, o caminho antigo entrou no `.gitignore`, e o
+arquivo saiu de todo o histórico com `filter-repo --path ... --invert-paths`.
+
+Diferença deliberada em relação ao sanitizador: **aqui a ausência não trava**.
+Sem a lista de identidades o sanitizador vazaria, então ali faltar é falha. O
+relator de prazos não publica nada, então faltar é aviso: o `tese` diz onde criar
+o arquivo e continua funcionando, e o `rice-doctor` marca com `!`, não com `X`.
 
 ---
 

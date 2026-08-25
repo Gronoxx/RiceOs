@@ -8,3 +8,7 @@ __pycache__/
 *.pyc
 shell/shaders/build/
 shell/shaders/compiled/
+
+# Prazos reais: moram em ~/.config/rice/thesis-prazos.toml, nunca aqui.
+# Ver thesis/prazos.example.toml para o formato.
+thesis/prazos.toml
