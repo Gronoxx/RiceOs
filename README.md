@@ -119,6 +119,16 @@ finding from the sanitized text. A blocking verdict stops the send. None of thos
 layers is treated as a guarantee: they exist so that reading the text before
 sending it is feasible, and the reading is the guarantee.
 
+Both subsystems read their private data from outside the repository. Real names
+live in `~/.config/rice/torneio-identidades.toml` and application deadlines in
+`~/.config/rice/thesis-prazos.toml`, both with permission 600. A file whose
+purpose is to protect a name cannot be the file that publishes it. What is
+versioned is the rule and the format, so `torneio/sanitizar.toml` carries
+patterns and `thesis/prazos.example.toml` carries fictional entries. The two
+differ in what a missing file means. The sanitizer fails closed, because without
+the substitution list it would leak. The deadline reporter warns and keeps
+working, because it publishes nothing.
+
 ## Diagnostics
 
 `rice-doctor` checks the environment in one pass and prints a single line of

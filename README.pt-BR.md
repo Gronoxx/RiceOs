@@ -327,6 +327,12 @@ orientador nao pode ser o arquivo que publica o nome do orientador. Os nomes
 moram em `~/.config/rice/torneio-identidades.toml`, permissao 600, junto do
 `secrets.env`. O `sanitizar.toml` versionado tem so' regras.
 
+Os prazos da tese seguem a mesma regra, em `~/.config/rice/thesis-prazos.toml`,
+com o formato em `thesis/prazos.example.toml`. A diferenca esta' no que a
+ausencia significa. Sem a lista de identidades o sanitizador vazaria, entao ali
+faltar e' falha e o envio trava. O relator de prazos nao publica nada, entao
+faltar e' aviso: ele diz onde criar o arquivo e continua funcionando.
+
 ### Dois riscos que so' existem no navegador
 
 **Acumulacao.** 117 decisoes na mesma conta, ao longo de meses: cada briefing
