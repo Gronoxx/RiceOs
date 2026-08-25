@@ -1,0 +1,697 @@
+#!/usr/bin/env python3
+"""rice-torneio — o lado do desktop do torneio de IAs.
+
+O `torneio` (em ~/.rice/torneio/) conduz a deliberacao. Este aqui cuida do que
+so' existe porque estamos num ambiente grafico: abrir as abas, entregar o texto
+a colar, recolher o que voce copiou e avisar quando chegou a hora.
+
+Nenhum comando daqui interage com servico nenhum. Ele mexe em janelas do SEU
+compositor, no SEU clipboard e nos SEUS arquivos. Quem clica em "enviar" e' voce
+— e e' por isso que este caminho existe no lugar da automacao de web UI.
+
+    rice-torneio estado              o que o widget le' (JSON)
+    rice-torneio abrir <ID> [...]    abre um torneio (processo solto)
+    rice-torneio cancelar            solta quem esta' esperando voce colar
+    rice-torneio janelas [ID]        abre um workspace com uma aba por jurado
+    rice-torneio copiar <jurado>     poe o prompt no clipboard e foca a aba
+    rice-torneio capturar            alvo do `wl-paste --watch` (le stdin)
+    rice-torneio vigia               liga o vigia de clipboard (servico)
+    rice-torneio alerta              avisa quando cada IA termina de responder
+    rice-torneio fechar              fecha as janelas do torneio
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+RAIZ = Path.home() / ".local" / "share" / "torneio"
+JURADOS = Path.home() / ".rice" / "torneio" / "jurados.toml"
+# O navegador do torneio e' o do PERFIL DEDICADO, nao o pessoal.
+#
+# O `rice-zen-torneio` e' um embrulho de uma linha (`zen-browser -P torneio`) e
+# existe porque o Popen abaixo recebe uma LISTA: nao da' para enfiar "-P
+# torneio" na variavel de ambiente, ela vira o nome do executavel inteiro.
+#
+# Se o embrulho nao estiver no PATH, caimos no navegador comum — o torneio
+# continua funcionando, so' que na sua conta pessoal, que e' o que o risco de
+# "Atribuicao" da emenda do ADR-021 pede para evitar.
+NAVEGADOR = os.environ.get("RICE_TORNEIO_NAVEGADOR") or (
+    "rice-zen-torneio" if shutil.which("rice-zen-torneio") else "zen-browser")
+WORKSPACE = "torneio"
+
+SONS = Path("/usr/share/sounds/freedesktop/stereo")
+SOM = {"resposta": "message.oga", "rodada": "complete.oga",
+       "pronto": "bell.oga", "erro": "dialog-information.oga"}
+
+
+# ── utilidades ───────────────────────────────────────────────────────────────
+
+def hypr(*args: str) -> str:
+    try:
+        r = subprocess.run(["hyprctl", *args], capture_output=True, text=True,
+                           timeout=10)
+        return r.stdout if r.returncode == 0 else ""
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return ""
+
+
+def despachar(expressao: str) -> str:
+    """Um dispatch do Hyprland, na sintaxe LUA.
+
+    Com a config em Lua (hypr/hyprland.lua) a forma classica parou de valer:
+    `hyprctl dispatch focuswindow address:0x...` responde
+    "')' expected near 'address'" e NADA acontece. O erro volta para quem
+    chamou e nao vai para o log, entao o sintoma e' o comando parecer inerte.
+
+    Este arquivo nasceu antes dessa descoberta e tinha tres chamadas na forma
+    antiga: trocar de workspace, focar a aba de um jurado e fechar as abas no
+    fim. As tres nao faziam nada.
+    """
+    return hypr("dispatch", expressao)
+
+
+def hypr_json(*args: str):
+    saida = hypr(*args, "-j")
+    try:
+        return json.loads(saida) if saida.strip() else None
+    except json.JSONDecodeError:
+        return None
+
+
+def tocar(qual: str) -> None:
+    """Som curto. Falhar aqui nunca pode atrapalhar nada — e' aviso, nao
+    mecanismo, e o mesmo vale para a notificacao."""
+    arq = SONS / SOM.get(qual, "bell.oga")
+    if not arq.exists():
+        return
+    for cmd in (["pw-play", str(arq)], ["paplay", str(arq)],
+                ["canberra-gtk-play", "-f", str(arq)]):
+        try:
+            subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+            return
+        except FileNotFoundError:
+            continue
+
+
+def avisar(titulo: str, corpo: str = "", urgencia: str = "normal",
+           som: str = "") -> None:
+    try:
+        subprocess.run(["notify-send", "-u", urgencia, "-a", "torneio",
+                        titulo, corpo], check=False, timeout=5)
+    except Exception:
+        pass
+    if som:
+        tocar(som)
+
+
+def _solto(args: list[str], marca: str) -> None:
+    """Sobe um processo de vida longa desatado deste, se ja' nao houver um.
+
+    Vida longa e' o ponto: o vigia de clipboard e o vigia de tela precisam
+    sobreviver ao comando que os ligou, e nao podem ser enfileirados pelo shell
+    junto das acoes instantaneas — um `alerta` na fila do widget nunca
+    terminaria e travaria todo clique seguinte.
+
+    A checagem de duplicata casa pela MARCA, que nao aparece na linha de comando
+    deste processo. Casar por algo generico como "rice-torneio" acharia a si
+    mesmo — foi assim que um `pkill` derrubou a propria sessao que o chamou,
+    noutra parte deste projeto.
+    """
+    try:
+        r = subprocess.run(["pgrep", "-f", marca], capture_output=True, timeout=5)
+        if r.returncode == 0 and r.stdout.strip():
+            return
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        pass
+    try:
+        subprocess.Popen(args, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                         start_new_session=True)
+    except FileNotFoundError:
+        pass
+
+
+def garantir_vigias(tela: bool = False) -> None:
+    eu = str(Path(__file__).resolve())
+    _solto(["wl-paste", "--watch", eu, "capturar"], "wl-paste --watch")
+    if tela:
+        _solto([sys.executable, eu, "alerta"], "rice-torneio alerta")
+
+
+def jurados() -> dict:
+    """Le `jurados.toml` sem depender do pacote do torneio."""
+    import tomllib
+    try:
+        with JURADOS.open("rb") as fh:
+            d = tomllib.load(fh)
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}
+    return {j["nome"]: j for j in d.get("jurado", [])}
+
+
+def torneio_ativo() -> Path | None:
+    """A pasta do torneio em andamento.
+
+    Prefere quem esta' ESPERANDO alguma coisa de voce — e' o unico criterio que
+    nao erra quando ha' um torneio concluido mais recente que o atual. So' na
+    falta disso cai no mais recentemente mexido.
+    """
+    if not RAIZ.exists():
+        return None
+    # `.parent.parent`: o glob casa `<pasta>/aguardando/<jurado>.json`, entao
+    # um `.parent` so' devolveria a pasta `aguardando/` e todo o resto — ler o
+    # estado, achar os pendentes — procuraria um nivel abaixo do lugar certo.
+    esperando = [p.parent.parent for p in RAIZ.glob("*/aguardando/*.json")]
+    if esperando:
+        return max(set(esperando), key=lambda d: d.stat().st_mtime)
+    estados = list(RAIZ.glob("*/estado.json"))
+    if not estados:
+        return None
+    return max(estados, key=lambda p: p.stat().st_mtime).parent
+
+
+def pendentes(pasta: Path) -> list[dict]:
+    saida = []
+    for arq in sorted((pasta / "aguardando").glob("*.json")):
+        try:
+            saida.append(json.loads(arq.read_text()))
+        except (OSError, json.JSONDecodeError):
+            continue
+    return saida
+
+
+def mapa_janelas(pasta: Path) -> dict:
+    arq = pasta / "janelas.json"
+    if not arq.exists():
+        return {}
+    try:
+        return json.loads(arq.read_text())
+    except json.JSONDecodeError:
+        return {}
+
+
+# ── estado (o que o widget le') ──────────────────────────────────────────────
+
+def _catalogo() -> list[dict]:
+    """Quem PODE ser jurado, para o widget montar a escolha.
+
+    Sai de `jurados.toml` e nao de uma lista no QML: acrescentar um servico
+    novo tem de ser editar uma linha de configuracao, nao mexer na interface.
+    `pronto` diz se aquele jurado esta' utilizavel agora — falta de URL e' o
+    caso do MiMo, cujo endereco eu nao inventei.
+    """
+    saida = []
+    for nome, j in jurados().items():
+        transporte = j.get("transporte", "")
+        saida.append({
+            "nome": nome,
+            "modelo": j.get("modelo", ""),
+            "transporte": transporte,
+            "url": j.get("url", ""),
+            "navegador": transporte == "manual",
+            "local": transporte == "claude-cli",
+            "pronto": transporte != "manual" or bool(j.get("url")),
+        })
+    # Local primeiro, depois navegador, depois o resto: e' a ordem em que se
+    # monta um juri — o que le' o repositorio, o que voce vai colar, e as
+    # sobras de API que hoje nao entram.
+    return sorted(saida, key=lambda d: (not d["local"], not d["navegador"],
+                                        d["nome"]))
+
+
+def cmd_estado(_args) -> int:
+    pasta = torneio_ativo()
+    catalogo = _catalogo()
+    if pasta is None:
+        print(json.dumps({"ativo": False, "catalogo": catalogo},
+                         ensure_ascii=False))
+        return 0
+    try:
+        est = json.loads((pasta / "estado.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        print(json.dumps({"ativo": False, "catalogo": catalogo},
+                         ensure_ascii=False))
+        return 0
+
+    aguardando = pendentes(pasta)
+    janelas = mapa_janelas(pasta)
+    todos = jurados()
+    print(json.dumps({
+        "ativo": True,
+        "ident": est.get("ident"),
+        "fase": est.get("fase"),
+        "nivel": est.get("nivel"),
+        "jurados": est.get("jurados", []),
+        "catalogo": catalogo,
+        "pasta": str(pasta),
+        # Fase terminal: o widget precisa saber que pode abrir outra decisao
+        # sem que este torneio, ja' concluido, continue ocupando o painel.
+        "concluido": est.get("fase") in ("FINAL", "AGUARDANDO_APROVACAO",
+                                         "ABORTADO"),
+        "motivo_aborto": est.get("motivo_aborto", ""),
+        "auditoria": est.get("auditoria", {}),
+        "aguardando": [{
+            "jurado": a["jurado"],
+            "rodada": a.get("rodada"),
+            "url": a.get("url") or (todos.get(a["jurado"], {}).get("url", "")),
+            "aba_aberta": a.get("aba_aberta", False),
+            "caracteres": a.get("caracteres_prompt", 0),
+            "esperando_ha": int(time.time() - a.get("desde", time.time())),
+            "janela": janelas.get(a["jurado"], ""),
+        } for a in aguardando],
+        "janelas": janelas,
+    }, ensure_ascii=False))
+    return 0
+
+
+# ── janelas ──────────────────────────────────────────────────────────────────
+
+def _clientes() -> dict:
+    return {c["address"]: c for c in (hypr_json("clients") or [])}
+
+
+def cmd_janelas(args) -> int:
+    """Abre uma janela do navegador por jurado de navegador, num workspace so'.
+
+    A identificacao janela<->jurado NAO e' por titulo. Titulo de aba muda com a
+    conversa, e "Gemini" vira o texto da primeira pergunta assim que voce
+    envia. Em vez disso, as janelas sao abertas UMA A UMA e o endereco que
+    aparece de novo no compositor e' anotado — determinismo em vez de palpite.
+    """
+    pasta = torneio_ativo() if not args else RAIZ / args[0]
+    if pasta is None or not (pasta / "estado.json").exists():
+        print("nenhum torneio para abrir", file=sys.stderr)
+        return 1
+    est = json.loads((pasta / "estado.json").read_text())
+
+    # Sem nivel, o briefing ainda nao foi classificado. Abrir abas agora e'
+    # abrir abas que podem ser recusadas daqui a um minuto — e, pior, ensina o
+    # fluxo errado: a classificacao vem ANTES de qualquer coisa ir para a tela.
+    if not est.get("nivel"):
+        print("briefing ainda nao classificado — espere a classificacao antes "
+              "de abrir as abas", file=sys.stderr)
+        return 1
+
+    if est.get("nivel") == "VERMELHO":
+        print("decisao VERMELHA — o briefing nao sai desta maquina; "
+              "nao ha' aba para abrir.", file=sys.stderr)
+        avisar("Torneio", "Decisão vermelha: sem júri de navegador.",
+               "critical", "erro")
+        return 1
+
+    todos = jurados()
+    alvos = [(n, todos[n]) for n in est.get("jurados", [])
+             if todos.get(n, {}).get("transporte") == "manual"]
+    sem_url = [n for n, j in alvos if not j.get("url")]
+    alvos = [(n, j) for n, j in alvos if j.get("url")]
+    if sem_url:
+        print(f"sem URL em jurados.toml, fora: {', '.join(sem_url)}",
+              file=sys.stderr)
+    if not alvos:
+        print("nenhum jurado de navegador neste torneio", file=sys.stderr)
+        return 1
+
+    if not hypr("version"):
+        print("hyprctl nao respondeu — voce esta' na sessao do Hyprland?",
+              file=sys.stderr)
+        return 1
+
+    despachar(f"hl.dsp.focus({{ workspace = [[name:{WORKSPACE}]] }})")
+    mapa = {}
+    for nome, j in alvos:
+        antes = set(_clientes())
+        try:
+            subprocess.Popen([NAVEGADOR, "--new-window", j["url"]],
+                             stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+        except FileNotFoundError:
+            print(f"navegador `{NAVEGADOR}` nao encontrado", file=sys.stderr)
+            return 1
+        # Primeira janela pode ter de subir o navegador inteiro; as seguintes
+        # sao so' uma janela nova no processo que ja' esta' de pe'.
+        limite = time.time() + (40 if not mapa else 20)
+        novo = ""
+        while time.time() < limite:
+            depois = set(_clientes())
+            surgiu = depois - antes
+            if surgiu:
+                novo = sorted(surgiu)[0]
+                break
+            time.sleep(0.3)
+        if not novo:
+            print(f"{nome}: janela nao apareceu a tempo", file=sys.stderr)
+            continue
+        mapa[nome] = novo
+        print(f"  {nome:<14} {j['url']}")
+
+    (pasta / "janelas.json").write_text(json.dumps(mapa, indent=2))
+    # Abrir as abas implica vigia-las: o de clipboard, para arquivar o que voce
+    # copiar, e o de tela, para avisar quando cada uma terminar.
+    garantir_vigias(tela=True)
+    avisar("Torneio", f"{len(mapa)} aba(s) abertas em «{WORKSPACE}»", som="pronto")
+    return 0
+
+
+def cmd_fechar(_args) -> int:
+    pasta = torneio_ativo()
+    if pasta is None:
+        return 0
+    for nome, addr in mapa_janelas(pasta).items():
+        despachar(f"hl.dsp.focus({{ window = [[address:{addr}]] }})")
+        # `close` ignora o seletor de janela: foca antes de fechar.
+        despachar("hl.dsp.window.close()")
+    (pasta / "janelas.json").unlink(missing_ok=True)
+    return 0
+
+
+# ── copiar o prompt / focar a aba ────────────────────────────────────────────
+
+def cmd_copiar(args) -> int:
+    if not args:
+        print("uso: rice-torneio copiar <jurado>", file=sys.stderr)
+        return 1
+    nome = args[0]
+    pasta = torneio_ativo()
+    if pasta is None:
+        return 1
+    alvo = next((a for a in pendentes(pasta) if a["jurado"] == nome), None)
+    if alvo is None:
+        print(f"{nome} nao esta' pendente", file=sys.stderr)
+        return 1
+
+    texto = Path(alvo["prompt"]).read_text()
+    try:
+        subprocess.run(["wl-copy"], input=texto.encode(), check=True, timeout=10)
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        print("wl-copy falhou", file=sys.stderr)
+        return 1
+
+    janela = mapa_janelas(pasta).get(nome)
+    if janela:
+        despachar(f"hl.dsp.focus({{ window = [[address:{janela}]] }})")
+    aviso = "" if alvo.get("aba_aberta") else " (aba nova — cole o briefing inteiro)"
+    avisar(f"Prompt de {nome} copiado",
+           f"{len(texto)} caracteres{aviso}. Cole e envie.")
+    return 0
+
+
+# ── captura do clipboard ─────────────────────────────────────────────────────
+
+def _de_quem_e_a_janela(pasta: Path) -> str:
+    """Qual jurado esta' na janela focada AGORA.
+
+    E' o que resolve a ambiguidade quando tres abas esperam ao mesmo tempo. Voce
+    clicou em "copiar" dentro da aba do Gemini, entao a resposta e' do Gemini —
+    o compositor sabe disso melhor que qualquer heuristica sobre o texto.
+    """
+    ativa = hypr_json("activewindow")
+    if not ativa:
+        return ""
+    addr = ativa.get("address", "")
+    for nome, endereco in mapa_janelas(pasta).items():
+        if endereco == addr:
+            return nome
+    return ""
+
+
+def cmd_capturar(_args) -> int:
+    """Alvo do `wl-paste --watch`: recebe o conteudo copiado pela entrada.
+
+    Roda a cada mudanca de clipboard do sistema, entao a primeira coisa que faz
+    e' decidir se aquilo lhe diz respeito. Na duvida, nao faz nada: um falso
+    positivo aqui grava lixo como resposta de um jurado.
+    """
+    dados = sys.stdin.buffer.read()
+    try:
+        texto = dados.decode("utf-8", errors="replace").strip()
+    except Exception:
+        return 0
+    if len(texto) < 40:
+        return 0
+
+    pasta = torneio_ativo()
+    if pasta is None:
+        return 0
+    espera = pendentes(pasta)
+    if not espera:
+        return 0
+
+    # O widget poe o PROMPT no clipboard para voce colar. Isso dispara este
+    # mesmo vigia — e sem esta guarda o prompt seria gravado como se fosse a
+    # resposta, na hora, antes mesmo de voce colar.
+    for a in espera:
+        try:
+            if texto == Path(a["prompt"]).read_text().strip():
+                return 0
+        except OSError:
+            continue
+
+    dono = _de_quem_e_a_janela(pasta)
+    esperados = {a["jurado"]: a for a in espera}
+    if dono not in esperados:
+        if len(espera) == 1:
+            dono = espera[0]["jurado"]      # sem ambiguidade: so' ha' um
+        else:
+            avisar("Copiei, mas de quem?",
+                   f"{len(texto)} caracteres com {len(espera)} jurados "
+                   f"esperando. Copie de dentro da aba do jurado.",
+                   "critical", "erro")
+            return 0
+
+    alvo = Path(esperados[dono]["resposta"])
+    alvo.parent.mkdir(parents=True, exist_ok=True)
+    alvo.write_text(texto)
+
+    faltam = [a["jurado"] for a in espera if a["jurado"] != dono]
+    if faltam:
+        avisar(f"{dono}: resposta guardada",
+               f"{len(texto)} caracteres · faltam {', '.join(faltam)}",
+               som="resposta")
+    else:
+        avisar("Rodada completa", f"{dono} foi o ultimo.", som="rodada")
+    return 0
+
+
+def cmd_vigia(_args) -> int:
+    """Liga o vigia de clipboard em primeiro plano (para o servico do usuario).
+
+    Nota de privacidade que vale saber: enquanto isto roda, o briefing e as
+    respostas passam pelo clipboard, e um gerenciador de historico como o
+    `cliphist` vai guarda-los. E' local, mas nao e' invisivel.
+    """
+    try:
+        os.execvp("wl-paste", ["wl-paste", "--watch",
+                               str(Path(__file__).resolve()), "capturar"])
+    except FileNotFoundError:
+        print("wl-paste nao encontrado (pacote wl-clipboard)", file=sys.stderr)
+        return 1
+
+
+# ── vigia de tela: avisa quando a IA termina de responder ────────────────────
+#
+# NAO le' a pagina. Compara PIXELS da regiao que a janela ocupa, que e' uma
+# coisa que se faz na propria tela, sem tocar no navegador nem no servico.
+#
+# O criterio de "terminou" tem duas partes, e a primeira e' a que evita o erro
+# obvio: a regiao precisa ter MUDADO pelo menos uma vez desde que o jurado
+# entrou em espera — prova de que a resposta comecou — e so' entao ficar parada
+# por alguns segundos seguidos.
+#
+# Limiar de 0,05 na diferenca media por pixel (escala 0-255, quadro reduzido a
+# 48x48 em cinza). Medido: cursor piscando da' 0,001; uma linha nova de texto
+# da' 0,84. Tres ordens de grandeza entre o ruido e o sinal, entao o valor exato
+# importa pouco — e ainda assim sai por variavel de ambiente, porque tema
+# escuro, animacao de "pensando" e tamanho de janela deslocam a escala.
+
+LIMIAR = float(os.environ.get("RICE_TORNEIO_LIMIAR", "0.05"))
+INTERVALO_TELA = float(os.environ.get("RICE_TORNEIO_INTERVALO", "1.5"))
+AMOSTRAS_PARADAS = int(os.environ.get("RICE_TORNEIO_ESTAVEIS", "4"))
+
+
+def _quadro(x: int, y: int, w: int, h: int) -> bytes | None:
+    """Recorta a regiao e reduz a 48x48 em cinza — 2304 bytes por amostra."""
+    try:
+        g = subprocess.run(["grim", "-g", f"{x},{y} {w}x{h}", "-t", "ppm", "-"],
+                           capture_output=True, timeout=10)
+        if g.returncode != 0 or not g.stdout:
+            return None
+        m = subprocess.run(["magick", "ppm:-", "-resize", "48x48!",
+                            "-colorspace", "gray", "-depth", "8", "gray:-"],
+                           input=g.stdout, capture_output=True, timeout=10)
+        return m.stdout or None
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return None
+
+
+def _diferenca(a: bytes, b: bytes) -> float:
+    if not a or not b or len(a) != len(b):
+        return 999.0
+    return sum(abs(p - q) for p, q in zip(a, b)) / len(a)
+
+
+def _visivel(cliente: dict, monitores: list) -> bool:
+    """A janela esta' no workspace que o monitor mostra AGORA?
+
+    Sem esta guarda o vigia mediria o que estivesse na tela naquelas
+    coordenadas — o compositor captura por posicao, nao por janela. Trocar de
+    workspace faria o vigia comparar o seu editor de texto com a aba do Gemini
+    e anunciar "terminou" no primeiro instante de quietude.
+    """
+    ws = (cliente.get("workspace") or {}).get("id")
+    for m in monitores:
+        if m.get("id") == cliente.get("monitor"):
+            return (m.get("activeWorkspace") or {}).get("id") == ws
+    return False
+
+
+def cmd_alerta(_args) -> int:
+    pasta = torneio_ativo()
+    if pasta is None:
+        print("nenhum torneio ativo", file=sys.stderr)
+        return 1
+    if not hypr("version"):
+        print("hyprctl nao respondeu — o vigia so' funciona na sessao grafica",
+              file=sys.stderr)
+        return 1
+
+    visto: dict[str, dict] = {}
+    ocioso = 0
+    while True:
+        espera = {a["jurado"]: a for a in pendentes(pasta)}
+        janelas = mapa_janelas(pasta)
+        if not janelas:
+            return 0                      # abas fechadas: nao ha' o que vigiar
+        if not espera:
+            # Entre rodadas nao ha' pendente. Espera sem gastar captura, mas
+            # desiste depois de um tempo longo para nao ficar de pe' para sempre.
+            visto.clear()
+            ocioso += 1
+            if ocioso > 2400:             # ~1 h de INTERVALO_TELA
+                return 0
+            time.sleep(INTERVALO_TELA)
+            continue
+        ocioso = 0
+
+        clientes = _clientes()
+        monitores = hypr_json("monitors") or []
+        for nome, dados in espera.items():
+            addr = janelas.get(nome)
+            c = clientes.get(addr) if addr else None
+            if not c or not _visivel(c, monitores):
+                continue
+            (x, y), (w, h) = c["at"], c["size"]
+            if w < 80 or h < 80:
+                continue
+            atual = _quadro(x, y, w, h)
+            if atual is None:
+                continue
+
+            est = visto.setdefault(nome, {"quadro": None, "fase": "inicio",
+                                          "paradas": 0})
+            anterior = est["quadro"]
+            est["quadro"] = atual
+            if anterior is None:
+                continue
+
+            mudou = _diferenca(anterior, atual) > LIMIAR
+            if mudou:
+                # Voltar a mudar depois do aviso significa que a resposta so'
+                # tinha feito uma pausa. O aviso se retrata em silencio e volta
+                # a valer quando ela parar de verdade.
+                est["fase"] = "respondendo"
+                est["paradas"] = 0
+                continue
+            if est["fase"] != "respondendo":
+                continue                  # ainda nao comecou: quietude nao conta
+            est["paradas"] += 1
+            if est["paradas"] < AMOSTRAS_PARADAS:
+                continue
+
+            est["fase"] = "avisado"
+            faltam = [j for j in espera if j != nome
+                      and visto.get(j, {}).get("fase") != "avisado"]
+            avisar(f"{nome} terminou de responder",
+                   ("copie a resposta de dentro da aba"
+                    + (f" · ainda respondendo: {', '.join(faltam)}"
+                       if faltam else " · foi o ultimo")),
+                   som="pronto" if faltam else "rodada")
+
+        time.sleep(INTERVALO_TELA)
+
+
+
+# ── abrir e cancelar ─────────────────────────────────────────────────────────
+
+def cmd_abrir(args) -> int:
+    """Abre um torneio como processo SOLTO, com a saida num arquivo.
+
+    Solto de proposito: o torneio de navegador dura o tempo que voce levar para
+    colar e recolher, e amarra-lo ao shell faria um `quickshell` reiniciado no
+    meio da tarde matar a deliberacao da manha. `setsid` corta o vinculo; o log
+    fica na pasta da decisao, que e' onde tudo o mais daquela decisao ja' esta'.
+
+    A montagem da linha de comando fica aqui, e nao no QML, para que nenhuma
+    aspa de identificador de decisao precise sobreviver a uma volta por `sh -c`.
+    """
+    if not args:
+        print("uso: rice-torneio abrir <ID> [--jurados a,b,c] [--rounds N]",
+              file=sys.stderr)
+        return 1
+    ident = args[0]
+    pasta = RAIZ / ident
+    pasta.mkdir(parents=True, exist_ok=True)
+    log = pasta / "cli.log"
+
+    cmd = [str(Path.home() / ".rice" / "bin" / "torneio"), "novo", *args]
+    with log.open("a") as fh:
+        fh.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} — {' '.join(cmd)}\n")
+        fh.flush()
+        subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT,
+                         stdin=subprocess.DEVNULL, start_new_session=True)
+    garantir_vigias()
+    avisar("Torneio aberto", f"{ident} — gerando briefing…")
+    return 0
+
+
+def cmd_cancelar(_args) -> int:
+    """Solta os transportes manuais que estao esperando.
+
+    Nao apaga nada do que ja' foi respondido: o disjuntor grava o estado antes
+    de agir, entao retomar amanha continua de onde parou.
+    """
+    pasta = torneio_ativo()
+    if pasta is None:
+        return 0
+    (pasta / "cancelar").touch()
+    avisar("Torneio cancelado", "o que ja' respondeu foi guardado.",
+           som="erro")
+    return 0
+
+
+
+COMANDOS = {"estado": cmd_estado, "janelas": cmd_janelas, "fechar": cmd_fechar,
+            "copiar": cmd_copiar, "capturar": cmd_capturar, "vigia": cmd_vigia,
+            "alerta": cmd_alerta,
+            "abrir": cmd_abrir, "cancelar": cmd_cancelar}
+
+
+def main(argv: list[str]) -> int:
+    if not argv or argv[0] in ("-h", "--help", "ajuda"):
+        print(__doc__)
+        return 0
+    cmd = COMANDOS.get(argv[0])
+    if cmd is None:
+        print(f"comando desconhecido: {argv[0]}", file=sys.stderr)
+        return 1
+    return cmd(argv[1:])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -13,9 +13,12 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import threading
+import time
 import tomllib
 import urllib.error
 import urllib.request
+from collections.abc import MutableMapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -47,12 +50,59 @@ _carregar_segredos()
 JURADOS = BASE / "jurados.toml"
 VAULT = Path.home() / "vault"
 
-# Consumo da ultima chamada, preenchido pelos transportes. E' um dicionario
-# global de proposito: a interface `enviar()` devolve texto, e mudar a
-# assinatura so' para carregar telemetria contaminaria todos os chamadores.
-ULTIMO_USO: dict = {}
+class _PorThread(MutableMapping):
+    """Dicionario cujo conteudo e' privado de cada thread.
+
+    Existia como dicionario global simples enquanto a rodada consultava um
+    jurado por vez. Com os jurados de navegador a rodada passou a ser paralela
+    — voce cola nas tres abas de uma vez, nao uma depois da outra — e dois
+    transportes escrevendo no mesmo dicionario embaralhavam a telemetria: o
+    consumo do Claude aparecia no registro do Gemini.
+
+    Continua sendo um canal lateral, e nao um parametro de `enviar()`, pelo
+    motivo de sempre: alargar a assinatura para carregar telemetria e caminho de
+    arquivo contaminaria todo chamador, inclusive os que nao usam nenhum dos
+    dois. A API de dicionario e' preservada, entao nenhum ponto de uso mudou.
+    """
+
+    def __init__(self):
+        self._local = threading.local()
+
+    @property
+    def _d(self) -> dict:
+        if not hasattr(self._local, "d"):
+            self._local.d = {}
+        return self._local.d
+
+    def __getitem__(self, k): return self._d[k]
+    def __setitem__(self, k, v): self._d[k] = v
+    def __delitem__(self, k): del self._d[k]
+    def __iter__(self): return iter(self._d)
+    def __len__(self): return len(self._d)
+    def __repr__(self): return repr(self._d)
+
+
+ULTIMO_USO = _PorThread()
 
 TIMEOUT = 600  # 10 min: raciocinio estendido em briefing longo demora mesmo.
+
+# Quanto tempo o transporte manual espera voce colar e trazer a resposta.
+# Quatro horas: e' um jurado humano no circuito, nao uma chamada HTTP.
+TIMEOUT_MANUAL = 4 * 3600
+INTERVALO_MANUAL = 1.0
+
+# Resposta curta demais quase sempre e' evento espurio do vigia de clipboard —
+# um "Copiar" clicado no botao errado, um trecho selecionado sem querer. Em vez
+# de aceitar e poluir a rodada, o transporte continua esperando.
+MIN_CARACTERES_MANUAL = 40
+
+# Contexto da chamada em curso, preenchido pelo orquestrador antes de `enviar`.
+#
+# E' um global pelo mesmo motivo do ULTIMO_USO: `enviar(jurado, prompt)` e' a
+# interface que permite trocar de jurado sem tocar em codigo, e alargar a
+# assinatura so' para o transporte manual saber onde gravar contaminaria todos
+# os outros. Quem nao precisa, ignora.
+CONTEXTO = _PorThread()
 
 # Tudo que possa alterar estado, dentro ou fora da maquina. A lista e' explicita
 # em vez de "tudo menos X" porque um nome novo do harness deve chegar bloqueado
@@ -92,6 +142,15 @@ class Jurado:
     base_url: str = ""
     chave_env: str = ""
     alternativa: str = ""
+    # Bloqueios ALEM da lista padrao, para papeis que precisam de menos que um
+    # jurado. O auditor usa isto para rodar sem Read/Grep/Glob: ele so' pode
+    # valer alguma coisa se enxergar exatamente o que o juri vai enxergar, e
+    # nada mais. Com acesso ao disco ele "descobriria" a instituicao lendo o
+    # vault, e o veredito nao mediria nada.
+    bloquear_extra: str = ""
+    # URL do chat, para os jurados de navegador. O widget abre o que estiver
+    # aqui; o codigo nunca conhece endereco de servico.
+    url: str = ""
     extra: dict = field(default_factory=dict)
 
 
@@ -144,7 +203,10 @@ def _claude_cli(j: Jurado, prompt, sessao: str | None) -> tuple[str, str | None]
     # como carregar nenhuma ferramenta diferida.
     if j.ferramentas:
         cmd += ["--allowed-tools", j.ferramentas]
-    cmd += ["--disallowed-tools", BLOQUEADAS,
+    bloqueadas = BLOQUEADAS
+    if j.bloquear_extra:
+        bloqueadas += " " + j.bloquear_extra
+    cmd += ["--disallowed-tools", bloqueadas,
             "--mcp-config", '{"mcpServers":{}}', "--strict-mcp-config"]
 
     # Reusar a sessao entre rounds evita recarregar o repositorio a cada
@@ -316,6 +378,87 @@ def _gemini(j: Jurado, prompt: str) -> str:
     return texto
 
 
+def _manual(j: Jurado, prompt, sessao: str | None) -> tuple[str, str | None]:
+    """Jurado humano no circuito: voce cola no chat e traz a resposta.
+
+    O adaptador nao toca no navegador. Ele faz tres coisas e espera:
+
+      1. grava o texto exato a colar em `pendente/<rodada>-<jurado>.md`;
+      2. anuncia em `aguardando.json` quem esta' pendente e onde a resposta
+         deve cair — e' o que o widget le' para desenhar o botao e o que o
+         vigia de clipboard le' para saber em que arquivo escrever;
+      3. observa `entrada/<rodada>-<jurado>.md` ate' aparecer.
+
+    Nada aqui simula clique, tecla ou requisicao. Quem interage com o servico
+    e' voce, sempre — e e' por isso que este caminho nao esbarra nos termos de
+    uso que a automacao de web UI esbarrava.
+
+    **Prompt encurtado a partir do round 2.** Com a aba ja' aberta, o modelo tem
+    o briefing e a propria resposta anterior no historico DELE. Reenviar tudo
+    seria colar de novo o que ja' esta' na tela. Entao, com `sessao` marcada, so'
+    a mensagem nova e' escrita — que e' exatamente o que se faz a mao.
+    """
+    pasta = Path(CONTEXTO.get("pasta", ""))
+    if not pasta.exists():
+        raise Falha(f"{j.nome}: transporte manual sem pasta de trabalho",
+                    definitiva=True)
+    rotulo = CONTEXTO.get("rodada") or "r"
+
+    if isinstance(prompt, list):
+        prompt = (prompt[-1]["content"] if sessao
+                  else "\n\n---\n\n".join(
+                      m["content"] for m in prompt if m["role"] != "assistant"))
+
+    pend = pasta / "pendente"; pend.mkdir(parents=True, exist_ok=True)
+    ent = pasta / "entrada";  ent.mkdir(parents=True, exist_ok=True)
+    arq_prompt = pend / f"{rotulo}-{j.nome}.md"
+    arq_resp = ent / f"{rotulo}-{j.nome}.md"
+    # Sobra de uma execucao anterior seria lida como resposta de agora.
+    if arq_resp.exists():
+        arq_resp.unlink()
+    arq_prompt.write_text(prompt)
+
+    # Um arquivo POR JURADO, e nao um `aguardando.json` unico: na rodada
+    # paralela ha' tres transportes esperando ao mesmo tempo, e um arquivo so'
+    # significaria o ultimo a escrever apagando o pedido dos outros.
+    avisos = pasta / "aguardando"; avisos.mkdir(parents=True, exist_ok=True)
+    aviso = avisos / f"{j.nome}.json"
+    aviso.write_text(json.dumps({
+        "jurado": j.nome, "url": j.url, "rodada": rotulo,
+        "prompt": str(arq_prompt), "resposta": str(arq_resp),
+        "aba_aberta": bool(sessao), "desde": time.time(),
+        "caracteres_prompt": len(prompt),
+    }, indent=2, ensure_ascii=False))
+
+    cancelar = pasta / "cancelar"
+    limite = time.time() + TIMEOUT_MANUAL
+    try:
+        while time.time() < limite:
+            if cancelar.exists():
+                # NAO apaga o sinal: com varios jurados esperando em paralelo,
+                # o primeiro a ve-lo consumiria o cancelamento e os outros
+                # ficariam presos ate' o tempo limite. Quem criou e' quem limpa.
+                raise Falha(f"{j.nome}: cancelado", definitiva=True)
+            if arq_resp.exists():
+                texto = arq_resp.read_text().strip()
+                if len(texto) >= MIN_CARACTERES_MANUAL:
+                    ULTIMO_USO.clear()
+                    ULTIMO_USO.update({"transporte": "manual",
+                                       "caracteres_prompt": len(prompt),
+                                       "caracteres_resposta": len(texto)})
+                    # "aba" marca que existe historico do outro lado: a partir
+                    # daqui, so' a mensagem nova precisa ser colada.
+                    return texto, "aba"
+                # Curta demais: provavelmente clipboard espurio. Descarta e
+                # segue esperando, em vez de sujar a rodada.
+                arq_resp.unlink(missing_ok=True)
+            time.sleep(INTERVALO_MANUAL)
+    finally:
+        aviso.unlink(missing_ok=True)
+
+    raise Falha(f"{j.nome}: {TIMEOUT_MANUAL // 3600}h sem resposta colada")
+
+
 # ── interface unica ──────────────────────────────────────────────────────────
 
 SOBRECARGA = ("503", "429", "high demand", "UNAVAILABLE", "RESOURCE_EXHAUSTED")
@@ -329,6 +472,8 @@ def _despachar(j: Jurado, prompt: str,
         return _openai(j, prompt), None
     if j.transporte == "gemini":
         return _gemini(j, prompt), None
+    if j.transporte == "manual":
+        return _manual(j, prompt, sessao)
     raise Falha(f"{j.nome}: transporte desconhecido {j.transporte!r}",
                 definitiva=True)
 

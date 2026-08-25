@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Abre o Zen no perfil DEDICADO ao torneio.
+#
+# ── POR QUE UM PERFIL SEPARADO ───────────────────────────────────────────────
+# O ADR-021 (emenda, risco "Atribuicao") diz: logado numa conta pessoal, o
+# conteudo fica amarrado a sua identidade mesmo perfeitamente anonimizado. O
+# briefing pode nao ter nome nenhum e ainda assim estar preso a voce, porque
+# QUEM perguntou e' um dado.
+#
+# O perfil separado nao impede vazamento — ele reduz o raio. As contas do
+# torneio existem so' para isto, os cookies de banco/e-mail/universidade nao
+# estao neste contexto, e um erro custa apagar uma conta descartavel em vez de
+# contaminar a sua vida digital inteira.
+#
+# ── POR QUE NAO TEM --no-remote ──────────────────────────────────────────────
+# O Firefox (e portanto o Zen) faz a comunicacao entre instancias por D-Bus, e
+# o nome do barramento inclui o PERFIL. Com `-P torneio` isto ja' e' uma
+# instancia separada da pessoal: a segunda janela que voce pedir vai para a
+# instancia DO TORNEIO, nao para a outra.
+#
+# Com `--no-remote` seria pior, nao melhor: a primeira janela subiria e a
+# SEGUNDA bateria na trava do perfil, porque nao teria como falar com a
+# primeira. E o torneio abre uma janela por jurado.
+exec zen-browser -P torneio "$@"

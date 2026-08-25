@@ -18,6 +18,7 @@ import random
 import re
 import subprocess
 import sys
+import threading
 from dataclasses import dataclass, field, asdict
 from datetime import datetime
 from pathlib import Path
@@ -29,6 +30,23 @@ import sanitizar    # noqa: E402
 RAIZ = Path.home() / ".local" / "share" / "torneio"
 PROMPTS = Path(__file__).parent / "prompts"
 VAULT = adaptadores.VAULT
+
+# ── niveis de exposicao ──────────────────────────────────────────────────────
+#
+# A protecao e' proporcional porque a alternativa nao funciona: blindar toda
+# decisao no nivel da mais sensivel deixaria o briefing inutil justamente nos
+# casos faceis, que sao a maioria. Das 117 abertas, a maior parte e' metodologia
+# ou engenharia e nao vaza nada.
+
+VERDE, AMARELO, VERMELHO = "VERDE", "AMARELO", "VERMELHO"
+NIVEIS = (VERDE, AMARELO, VERMELHO)
+
+
+def permite_externo(nivel: str) -> bool:
+    """VERMELHO nunca sai da maquina; roda so' com o jurado Claude, que le' o
+    repositorio localmente e nao manda nada para fora."""
+    return nivel != VERMELHO
+
 
 FASES = ["NOVO", "BRIEFING", "ROUND_1", "ROUND_2", "ROUND_2_1",
          "VOTACAO", "FINAL", "AGUARDANDO_APROVACAO"]
@@ -48,6 +66,12 @@ class Estado:
     falhas: dict = field(default_factory=dict)    # jurado -> falhas consecutivas
     vencedora: str = ""
     motivo_aborto: str = ""
+    # Nivel de exposicao da decisao, decidido no briefing. Fica no estado, e
+    # nao so' no arquivo, porque e' ele que autoriza (ou nao) o juri de
+    # navegador — e a retomada no dia seguinte precisa saber disso sem
+    # reprocessar o briefing.
+    nivel: str = ""
+    auditoria: dict = field(default_factory=dict)
 
     @property
     def pasta(self) -> Path:
@@ -66,20 +90,34 @@ def carregar(ident: str) -> Estado | None:
     return Estado(**d)
 
 
+# A rodada consulta os jurados em paralelo — voce cola nas tres abas de uma
+# vez. Duas threads gravando o estado ao mesmo tempo escreveriam no MESMO
+# arquivo temporario antes do rename, e o "atomico" protegeria um conteudo ja'
+# embaralhado. A trava e' o que faz a atomicidade valer alguma coisa aqui.
+_TRAVA = threading.RLock()
+
+
 def gravar(e: Estado) -> None:
     """Grava atomicamente. Um estado meio escrito e' pior que nenhum: a
     retomada leria fase valida com dados incompletos."""
-    e.atualizado_em = agora()
-    e.pasta.mkdir(parents=True, exist_ok=True)
-    tmp = e.pasta / "estado.json.tmp"
-    tmp.write_text(json.dumps(asdict(e), indent=2, ensure_ascii=False))
-    tmp.replace(e.pasta / "estado.json")
+    with _TRAVA:
+        e.atualizado_em = agora()
+        e.pasta.mkdir(parents=True, exist_ok=True)
+        tmp = e.pasta / "estado.json.tmp"
+        tmp.write_text(json.dumps(asdict(e), indent=2, ensure_ascii=False))
+        tmp.replace(e.pasta / "estado.json")
 
 
 def registrar(e: Estado, evento: str, **campos) -> None:
     linha = {"quando": agora(), "fase": e.fase, "evento": evento, **campos}
-    with (e.pasta / "log.jsonl").open("a") as fh:
-        fh.write(json.dumps(linha, ensure_ascii=False) + "\n")
+    with _TRAVA:
+        # A pasta pode nao existir ainda: `briefing` de uma decisao nova registra
+        # eventos — a elevacao de nivel pela lista vermelha, por exemplo — antes
+        # do primeiro `gravar`, que era quem criava o diretorio. Registrar e'
+        # cortesia; nunca pode ser o que derruba o torneio.
+        e.pasta.mkdir(parents=True, exist_ok=True)
+        with (e.pasta / "log.jsonl").open("a") as fh:
+            fh.write(json.dumps(linha, ensure_ascii=False) + "\n")
 
 
 def notificar(titulo: str, corpo: str, urgencia: str = "normal") -> None:
@@ -193,6 +231,15 @@ def consultar(e: Estado, nome: str, prompt: str, destino: Path) -> str:
     if j is None:
         raise Abortado(f"jurado desconhecido: {nome}")
 
+    # O transporte manual precisa saber ONDE gravar o prompt e ONDE esperar a
+    # resposta. Vai pelo mesmo canal lateral do ULTIMO_USO, para nao alargar a
+    # assinatura de `enviar()` — que e' justamente o que permite trocar de
+    # jurado sem tocar em codigo. O rotulo da rodada sai do destino: e' a pasta
+    # em que a resposta canonica vai cair (`r1`, `r2`, `votacao`…).
+    adaptadores.CONTEXTO.clear()
+    adaptadores.CONTEXTO.update({"pasta": str(e.pasta), "ident": e.ident,
+                                 "fase": e.fase, "rodada": destino.parent.name,
+                                 "jurado": nome})
     try:
         texto, sessao = adaptadores.enviar(j, prompt, e.sessoes.get(nome))
     except adaptadores.Falha as f:

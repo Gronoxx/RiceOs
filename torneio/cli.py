@@ -6,10 +6,44 @@
     torneio rodar <ID>
     torneio retomar <ID>
     torneio estado [<ID>]
-    torneio jurados            quem joga e se a chave existe
+    torneio jurados            quem joga, por qual via, e se esta' utilizavel
     torneio testar [jurado]    manda uma pergunta real e ve se responde
-    torneio host <jurado> <url>  troca o endpoint (o QwenCloud tem um por conta)
-    torneio noturno            (o que o timer chama)
+    torneio host <jurado> <url>  troca o endpoint de um jurado de API
+    torneio noturno            so' jurados que respondem sem voce (hoje: Claude)
+
+COMO O JURI FUNCIONA HOJE
+
+Tres vias, e a do meio e' a principal:
+
+    local       `claude -p` dentro do repositorio, travado em leitura
+    navegador   o sistema prepara o texto, VOCE cola no chat e traz a resposta
+    api         chave propria; sobrou dos experimentos, nao e' o caminho
+
+O jurado de navegador existe porque pela web voce usa os modelos completos —
+Gemini 3.1 Pro, GPT-5, Kimi K3 — de graca, e porque nenhum clique, tecla ou
+requisicao e' simulado: a interacao com o servico e' humana do inicio ao fim.
+O lado grafico disso (abas, clipboard, alerta) mora no `rice-torneio`.
+
+A rodada e' PARALELA: os prompts dos jurados sao todos preparados antes de
+qualquer espera, para voce colar nas tres abas de uma vez em vez de esperar uma
+terminar para a proxima comecar.
+
+O QUE PROTEGE O QUE SAI
+
+    1. o briefing e' GERADO ja' no nivel de abstracao certo, com numeros por
+       faixa em vez de valor exato   (INSTRUCAO_BRIEFING, aqui)
+    2. classificacao verde/amarelo/vermelho por decisao; em vermelho o juri
+       externo e' recusado pelo codigo   (`jurados_permitidos`)
+    3. uma lista vermelha declarada SOBE o nivel quando 2 erra para baixo
+       (~/.config/rice/torneio-vermelhos.toml)
+    4. substituicao de literais e deteccao de nome proprio sobrevivente
+       (sanitizar.py)
+    5. auditoria adversarial: um segundo processo, sem acesso ao repositorio,
+       tenta reconstruir quem/onde/o que a partir do texto final (auditor.py)
+    6. voce le' o texto antes de colar   (`briefing --so-preview`)
+
+Nenhuma das cinco primeiras garante nada sozinha. A sexta e' a garantia; as
+outras existem para que ler seja viavel.
 
 O sistema entrega FINAL.md e PARA. Nada entra no DECISION_REGISTER sem ato
 humano — condicao 5 do ADR-021.
@@ -17,11 +51,17 @@ humano — condicao 5 do ADR-021.
 
 from __future__ import annotations
 
+import concurrent.futures as cf
+import hashlib
+import json
+import re
 import sys
+import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import adaptadores          # noqa: E402
+import auditor              # noqa: E402
 import sanitizar            # noqa: E402
 import torneio as T         # noqa: E402
 
@@ -40,27 +80,157 @@ INSTRUCAO_BRIEFING = """\
 Você está preparando o briefing de uma deliberação técnica sobre o item {ident}
 do DECISION_REGISTER desta tese.
 
-Leia o item, siga as dependências que ele citar (specs, ADRs, outputs, dados) e
-escreva um documento AUTOCONTIDO em Markdown com exatamente duas seções:
+Este texto vai para modelos de IA de terceiros, colado em chats de navegador
+por um pesquisador de pós-graduação cujo trabalho ainda NÃO foi publicado. Os
+provedores podem treinar com o que recebem. Trate cada frase como pública e
+permanente.
 
-## Contexto
+## Passo 1 — classifique antes de escrever
+
+Leia o item e suas dependências e decida o nível de exposição. A classificação
+governa como você escreve o resto; não é rótulo decorativo no fim.
+
+**VERDE** — metodologia, engenharia ou literatura. Nenhum dado seu, nenhum
+resultado inédito. "Qual correção para múltiplas comparações neste desenho",
+"como estruturar um cache de recuperação". Escreva com contexto cheio.
+
+**AMARELO** — precisa da FORMA do seu trabalho (arquitetura, tipo de dado,
+ordem de grandeza), mas não dos valores nem do achado. Escreva com os números
+generalizados, conforme o passo 3.
+
+**VERMELHO** — qualquer um destes, sem discussão e sem ponderação caso a caso:
+- dado de participante humano, ou qualquer coisa sob protocolo de ética
+  aprovado ou em submissão (CEP/CONEP, TCLE, consentimento);
+- o achado inédito que constitui a contribuição original, a ponto de outro
+  grupo poder persegui-lo se lesse isto;
+- resultado de avaliação ainda não publicado, com números que sustentem uma
+  reivindicação de prioridade;
+- assunto pessoal identificável — candidatura, bolsa, saúde, conflito.
+
+Em VERMELHO o briefing fica nesta máquina e a deliberação roda só com o jurado
+que lê o repositório localmente. Escreva assim mesmo: o texto continua útil
+aqui dentro.
+
+**Na dúvida entre dois níveis, escolha o mais restritivo.** Errar para cima
+custa uma deliberação com menos jurados; errar para baixo não tem volta.
+
+## Passo 2 — escreva
+
+Documento AUTOCONTIDO em Markdown, com exatamente duas seções:
+
+### Contexto
 O que um pesquisador competente da área, que nunca viu este repositório,
-precisa saber para opinar com propriedade. Inclua os números que importam e
-diga de onde vieram.
+precisa saber para opinar com propriedade.
 
-## Problema
+### Problema
 A pergunta a ser decidida, sem ambiguidade, e os critérios pelos quais uma boa
 resposta será julgada.
 
-Regras que não são negociáveis:
-- **Reescreva, não copie.** Este texto vai para modelos externos. Não cole
-  trechos brutos de arquivos, não cite caminhos de arquivo, não use links do
-  Obsidian.
-- Não inclua nome de pessoa nem de instituição. Use o papel ("o orientador").
-- Se algo essencial não puder ser dito sem violar o acima, escreva
-  explicitamente que existe uma restrição e siga sem o detalhe.
-- Sem preâmbulo e sem despedida: comece em "## Contexto".
+## Passo 3 — as regras que não são negociáveis
+
+**Reescreva, não copie.** Nunca cole trecho bruto de arquivo, caminho, nome de
+arquivo ou link do Obsidian.
+
+**Números.** Em VERDE, números de literatura publicada vão como estão. Em
+AMARELO, todo número que venha do SEU trabalho vira faixa ou ordem de grandeza:
+"n≈240" vira "duas a três centenas"; "62,4% de retenção" vira "retenção na casa
+de 60%"; "ganho de 0,31 de tamanho de efeito" vira "ganho pequeno a moderado".
+Nenhuma recomendação metodológica muda por causa disso.
+
+**Se você precisar do valor exato para a pergunta fazer sentido, isso é sinal
+de VERMELHO** — não é licença para incluir o valor.
+
+**Pessoas.** Não escreva nome de pessoa nem de instituição ligada ao autor: use
+o papel ("o orientador", "a universidade", "o departamento"). **Autor de
+trabalho publicado é exceção e FICA** — "Corbett e Anderson (1995)" é
+referência bibliográfica, já é público, e apagá-la não protege ninguém, só
+impede o júri de discutir a literatura.
+
+**Cuidado com a inferência, não só com o literal.** Área + tipo de instituição
++ região + ano + tamanho de amostra identifica melhor que um nome. Se a soma
+dos detalhes aponta para uma instituição específica, tire detalhe até deixar de
+apontar — mesmo que nenhum deles, sozinho, seja secreto.
+
+**Se algo essencial não puder ser dito**, escreva explicitamente que existe uma
+restrição e siga sem o detalhe. Um júri que sabe que há uma restrição delibera
+melhor que um júri enganado.
+
+## Formato exato da saída
+
+Sem preâmbulo e sem despedida. Comece na primeira linha por:
+
+CLASSIFICACAO: VERDE|AMARELO|VERMELHO
+MOTIVO: uma linha dizendo por quê
+
+Depois uma linha em branco e o documento, começando em "## Contexto".
 """
+
+RE_CLASSIFICACAO = re.compile(
+    r"^\s*CLASSIFICACAO:\s*(VERDE|AMARELO|VERMELHO)\s*$"
+    r"(?:\s*^\s*MOTIVO:\s*(.*?)\s*$)?",
+    re.M | re.I)
+
+
+VERMELHOS = Path.home() / ".config" / "rice" / "torneio-vermelhos.toml"
+
+
+def linha_vermelha(ident: str, texto: str) -> str:
+    """Motivo pelo qual esta decisao e' vermelha, ou "" se nao for.
+
+    Duas formas de casar, e a segunda e' a que importa mais:
+
+    - **por identificador** — a decisao ja' e' conhecida como delicada;
+    - **por padrao no texto** — o briefing MENCIONA algo que nao pode sair, o
+      que pega o caso mais traicoeiro de todos: a decisao aparentemente tecnica
+      que puxa, por dependencia, um pedaco de material sensivel para dentro do
+      contexto. Nenhuma lista de identificadores prevê isso, porque a decisao
+      em si e' inocente.
+
+    Arquivo ausente NAO e' erro: quem nunca escreveu a lista fica com o
+    classificador sozinho, que ja' e' o comportamento anterior. O que o arquivo
+    faz e' acrescentar uma trava, nunca afrouxar.
+    """
+    if not VERMELHOS.exists():
+        return ""
+    try:
+        with VERMELHOS.open("rb") as fh:
+            regras = tomllib.load(fh)
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        # Lista ilegivel e' pior que lista ausente: o usuario acha que esta'
+        # protegido e nao esta'. Falha para o lado seguro.
+        return f"lista vermelha ilegivel ({e}) — tratado como vermelho"
+
+    motivo = (regras.get("decisoes") or {}).get(ident)
+    if motivo:
+        return motivo
+    for rx in (regras.get("padroes") or {}).get("regex", []):
+        try:
+            if re.search(rx, texto, re.I):
+                return f"o briefing menciona material vedado (/{rx}/)"
+        except re.error:
+            continue
+    return ""
+
+
+def separar_classificacao(bruto: str) -> tuple[str, str, str]:
+    """Extrai (nivel, motivo, corpo) da saida do gerador.
+
+    O cabecalho e' retirado do corpo de proposito: ele e' instrucao interna, e
+    mandar "CLASSIFICACAO: AMARELO" junto do briefing so' informaria ao juri
+    externo que existe material mais sensivel em algum lugar.
+
+    Cabecalho ausente NAO vira VERDE por omissao. Um gerador que nao classificou
+    e' um gerador que nao seguiu a instrucao, e o unico palpite seguro sobre um
+    texto que ninguem avaliou e' o mais restritivo.
+    """
+    m = RE_CLASSIFICACAO.search(bruto)
+    if not m:
+        return T.VERMELHO, ("gerador nao classificou o briefing — assumido "
+                            "VERMELHO por omissao"), bruto.strip()
+    nivel = m.group(1).upper()
+    motivo = (m.group(2) or "").strip()
+    corpo = (bruto[:m.start()] + bruto[m.end():]).strip()
+    return nivel, motivo, corpo
 
 
 def gerar_briefing(e: T.Estado) -> str:
@@ -70,6 +240,37 @@ def gerar_briefing(e: T.Estado) -> str:
     if sessao:
         e.sessoes["claude"] = sessao
     return texto
+
+
+COR_NIVEL = {T.VERDE: GREEN, T.AMARELO: YELLOW, T.VERMELHO: RED}
+
+
+def _auditar_com_cache(e: T.Estado, texto: str) -> auditor.Veredito:
+    """Audita, reaproveitando o veredito quando o texto nao mudou.
+
+    Cada auditoria e' uma chamada de modelo. Rodar `briefing --so-preview` tres
+    vezes para reler o mesmo texto nao deve custar tres auditorias — mas mudar
+    uma virgula tem de custar uma nova, entao a chave e' o hash do texto, nao a
+    existencia do arquivo.
+    """
+    arq = e.pasta / "00-auditoria.json"
+    chave = hashlib.sha256(texto.encode()).hexdigest()[:16]
+    if arq.exists():
+        try:
+            d = json.loads(arq.read_text())
+            if d.get("chave") == chave:
+                return auditor.Veredito(
+                    veredito=d["veredito"], justificativa=d["justificativa"],
+                    eixos=d.get("eixos", {}), sugestoes=d.get("sugestoes", []))
+        except (json.JSONDecodeError, KeyError):
+            pass
+    v = auditor.auditar(texto)
+    e.pasta.mkdir(parents=True, exist_ok=True)
+    arq.write_text(json.dumps(
+        {"chave": chave, "quando": T.agora(), "veredito": v.veredito,
+         "justificativa": v.justificativa, "eixos": v.eixos,
+         "sugestoes": v.sugestoes}, indent=2, ensure_ascii=False))
+    return v
 
 
 def cmd_briefing(args: list[str]) -> int:
@@ -84,26 +285,91 @@ def cmd_briefing(args: list[str]) -> int:
     except adaptadores.Falha as f:
         return erro(f"falha ao gerar briefing: {f}")
 
+    nivel, motivo, corpo = separar_classificacao(bruto)
+
+    # A lista vermelha SOBE o nivel, nunca desce. Um classificador que diz VERDE
+    # sobre uma decisao marcada nao ganha a discussao — a assimetria e'
+    # deliberada, porque os dois erros nao custam a mesma coisa.
+    trava = linha_vermelha(ident, corpo)
+    if trava and nivel != T.VERMELHO:
+        print(f"{RED}lista vermelha sobrepos a classificacao{RESET} "
+              f"{DIM}({nivel} → VERMELHO){RESET}")
+        T.registrar(e, "nivel_elevado", de=nivel, para=T.VERMELHO, motivo=trava)
+        nivel, motivo = T.VERMELHO, trava
+
+    # A semente do sal e' o identificador da decisao: os rotulos de entidade
+    # ficam estaveis entre as rodadas deste torneio e diferentes do proximo.
     try:
-        limpo = sanitizar.sanitizar(bruto)
+        limpo = sanitizar.sanitizar(corpo, semente=ident)
     except sanitizar.Impedido as f:
         return erro(f"SANITIZACAO IMPEDIU O ENVIO: {f}")
+
+    achados = sanitizar.suspeitas(limpo)
+
+    # O auditor so' faz sentido quando o texto VAI SAIR. Em VERMELHO ele fica
+    # nesta maquina e a pergunta "da' para reconstruir isto de fora?" nao se
+    # aplica — rodar seria pagar uma chamada por nada.
+    ver = None
+    if T.permite_externo(nivel):
+        print(f"{DIM}auditando o texto sanitizado (sem acesso ao repositorio)…{RESET}")
+        ver = _auditar_com_cache(e, limpo)
+
+    cor = COR_NIVEL.get(nivel, "")
+    print(f"\n{BOLD}nivel:{RESET} {cor}{nivel}{RESET}"
+          + (f" {DIM}— {motivo}{RESET}" if motivo else ""))
+    if nivel == T.VERMELHO:
+        print(f"{RED}este briefing NAO sai da maquina.{RESET} A deliberacao "
+              f"roda so' com o jurado que le' o repositorio localmente.")
+
+    if ver is not None:
+        cor_v = {"LIBERADO": GREEN, "REVISAR": YELLOW, "BLOQUEAR": RED}[ver.veredito]
+        print(f"{BOLD}auditor:{RESET} {cor_v}{ver.veredito}{RESET}")
+        for linha in ver.resumo()[1:]:
+            print(f"  {DIM}{linha}{RESET}" if linha.startswith("  ·") else linha)
+        if ver.justificativa:
+            print(f"  {DIM}{ver.justificativa}{RESET}")
+
+    if achados:
+        print(f"{BOLD}nomes proprios nao reconhecidos{RESET} "
+              f"{DIM}(nao foram removidos — confira se algum e' real){RESET}")
+        for termo, n in achados:
+            print(f"  {YELLOW}?{RESET} {n}x {termo}")
 
     if preview:
         print(f"\n{BOLD}── texto que sairia desta maquina ──{RESET}\n")
         print(limpo)
         print(f"\n{BOLD}── o que a sanitizacao mudou ──{RESET}")
-        for a in sanitizar.diagnostico(bruto):
+        for a in sanitizar.diagnostico(corpo, semente=ident):
             print(f"  · {a}")
-        print(f"\n{YELLOW}nada foi enviado.{RESET} Confira o texto acima antes "
-              f"do primeiro torneio real.")
+        print(f"\n{YELLOW}nada foi enviado.{RESET}")
         return 0
 
+    # O auditor e' o unico portao automatico que IMPEDE. A sanitizacao ja'
+    # impediu antes dele, por outros motivos; a conferencia humana vem depois.
+    if ver is not None and ver.bloqueia:
+        return erro(
+            f"AUDITOR BLOQUEOU: {ver.justificativa}\n"
+            f"reconstruiu: {', '.join(ver.reconstruiu) or '—'}\n"
+            "Regenere o briefing com mais abstracao, ou classifique a decisao "
+            "como VERMELHA e rode so' com o jurado local.\n"
+            f"detalhes em {e.pasta / '00-auditoria.json'}")
+
     e.fase = "BRIEFING"
+    e.nivel = nivel
+    if ver is not None:
+        e.auditoria = {"veredito": ver.veredito,
+                       "reconstruiu": ver.reconstruiu,
+                       "justificativa": ver.justificativa}
     T.gravar(e)
     (e.pasta / "00-briefing.md").write_text(limpo)
-    T.registrar(e, "briefing", caracteres=len(limpo))
-    print(f"{GREEN}briefing gravado{RESET} em {e.pasta / '00-briefing.md'}")
+    T.registrar(e, "briefing", caracteres=len(limpo), nivel=nivel,
+                motivo=motivo, suspeitas=[t for t, _ in achados],
+                auditoria=e.auditoria)
+    print(f"\n{GREEN}briefing gravado{RESET} em {e.pasta / '00-briefing.md'}")
+    if ver is not None and ver.veredito == "REVISAR":
+        print(f"{YELLOW}o auditor pediu revisao.{RESET} Leia com "
+              f"`torneio briefing {ident} --so-preview` antes de colar em "
+              f"qualquer chat.")
     return 0
 
 
@@ -111,15 +377,28 @@ def cmd_briefing(args: list[str]) -> int:
 
 def rodada(e: T.Estado, nome_fase: str, sub: str,
            montar) -> dict[str, str]:
-    """Consulta todos os jurados numa fase e devolve as respostas.
+    """Consulta todos os jurados numa fase, em paralelo, e devolve as respostas.
 
     `montar(nome)` devolve o prompt daquele jurado — texto simples ou lista de
     mensagens. Cada um recebe algo diferente: a propria proposta vai no
     historico da conversa, e so' as dos OUTROS vem no corpo da mensagem.
+
+    **Por que paralelo.** Com jurados de navegador, sequencial destruiria o
+    fluxo: voce colaria no Gemini, esperaria ele terminar, so' entao o prompt do
+    ChatGPT seria escrito. Na mao voce faz o contrario — cola nos tres, vai
+    fazer outra coisa, volta e recolhe. Os prompts sao todos preparados ANTES de
+    qualquer espera, que e' o que torna esse fluxo possivel; e o Claude, que
+    demora minutos, roda junto em vez de atrasar a fila.
+
+    `montar(nome)` e' chamado aqui na thread principal, de proposito: ele
+    alimenta o mapa de anonimato do chamador, e chamar de dentro das threads
+    tornaria a ordem de escrita nesse mapa dependente do escalonador.
     """
     e.fase = nome_fase
     T.gravar(e)
     respostas: dict[str, str] = {}
+    pendentes: list[tuple[str, Path, object]] = []
+
     for nome in e.jurados:
         destino = e.pasta / sub / f"{nome}.md"
         if destino.exists():
@@ -127,15 +406,89 @@ def rodada(e: T.Estado, nome_fase: str, sub: str,
             respostas[nome] = destino.read_text()
             print(f"  {DIM}{nome}: ja' respondido, reaproveitando{RESET}")
             continue
-        print(f"  {nome}…", end=" ", flush=True)
-        texto = T.consultar(e, nome, montar(nome), destino)
-        print(f"{GREEN}ok{RESET} ({len(texto)} car.)")
-        respostas[nome] = texto
+        pendentes.append((nome, destino, montar(nome)))
+
+    if not pendentes:
+        return respostas
+
+    manuais = [n for n, _, _ in pendentes if _e_manual(n)]
+    if manuais:
+        print(f"  {BLUE}prompts prontos para colar{RESET} — {', '.join(manuais)}"
+              f"  {DIM}(pasta: {e.pasta / 'pendente'}){RESET}")
+
+    cancelar = e.pasta / "cancelar"
+    cancelar.unlink(missing_ok=True)
+    erro_fatal: list[Exception] = []
+
+    with cf.ThreadPoolExecutor(max_workers=len(pendentes)) as pool:
+        futuros = {pool.submit(T.consultar, e, n, pr, d): n
+                   for n, d, pr in pendentes}
+        for fut in cf.as_completed(futuros):
+            nome = futuros[fut]
+            try:
+                texto = fut.result()
+            except Exception as ex:          # noqa: BLE001 — reerguido abaixo
+                erro_fatal.append(ex)
+                print(f"  {nome}: {RED}{ex}{RESET}")
+                # Sem isto, os outros jurados manuais ficariam esperando ate' o
+                # tempo limite por uma rodada que ja' morreu.
+                cancelar.touch()
+                continue
+            respostas[nome] = texto
+            print(f"  {nome}: {GREEN}ok{RESET} ({len(texto)} car.)")
+
+    cancelar.unlink(missing_ok=True)
+    if erro_fatal:
+        raise erro_fatal[0]
     return respostas
+
+
+def _e_manual(nome: str) -> bool:
+    j = adaptadores.carregar_jurados().get(nome)
+    return bool(j and j.transporte == "manual")
+
+
+def jurados_permitidos(e: T.Estado) -> list[str]:
+    """Filtra o juri conforme o nivel de exposicao da decisao.
+
+    Este e' o ponto onde a classificacao deixa de ser rotulo e passa a impedir
+    alguma coisa. Em VERMELHO so' sobrevivem os transportes que NAO tiram o
+    texto da maquina — hoje, o `claude-cli`, que le' o repositorio localmente.
+
+    A filtragem e' barulhenta de proposito: cortar jurados em silencio faria o
+    documento final sair com menos deliberacao do que quem o le' imagina.
+    """
+    if T.permite_externo(e.nivel):
+        return e.jurados
+
+    todos = adaptadores.carregar_jurados()
+    locais, cortados = [], []
+    for nome in e.jurados:
+        j = todos.get(nome)
+        (locais if j and j.transporte == "claude-cli" else cortados).append(nome)
+
+    if cortados:
+        print(f"{RED}decisao VERMELHA{RESET} — {len(cortados)} jurado(s) "
+              f"externo(s) fora: {', '.join(cortados)}")
+        print(f"{DIM}o briefing nao sai desta maquina; delibera quem le' o "
+              f"repositorio localmente.{RESET}")
+        T.registrar(e, "juri_reduzido", nivel=e.nivel, cortados=cortados,
+                    mantidos=locais)
+    if not locais:
+        raise T.Abortado(
+            "decisao VERMELHA sem nenhum jurado local. Acrescente o jurado "
+            "`claude` ou reclassifique a decisao.")
+    return locais
 
 
 def executar(e: T.Estado) -> int:
     briefing = (e.pasta / "00-briefing.md").read_text()
+
+    # O nivel manda no juri, e nao o contrario. Se o briefing foi classificado
+    # VERMELHO depois de o torneio ter sido aberto com tres jurados, quem sai
+    # sao os jurados.
+    e.jurados = jurados_permitidos(e)
+    T.gravar(e)
 
     print(f"\n{BOLD}round 1{RESET} — cada jurado responde sozinho")
     r1 = rodada(e, "ROUND_1", "r1",
@@ -402,21 +755,47 @@ def cmd_estado(args: list[str]) -> int:
     return 0
 
 
+VIA = {"claude-cli": "local", "manual": "navegador",
+       "openai": "api", "gemini": "api"}
+
+
 def cmd_jurados(_args: list[str]) -> int:
     import os
-    for nome, j in adaptadores.carregar_jurados().items():
-        marca = "titular" if j.titular else "reserva"
-        chave = ""
+    todos = adaptadores.carregar_jurados()
+    largura = max((len(n) for n in todos), default=8)
+    for nome, j in sorted(todos.items(),
+                          key=lambda kv: (not kv[1].titular,
+                                          VIA.get(kv[1].transporte, "z"),
+                                          kv[0])):
+        via = VIA.get(j.transporte, j.transporte)
+        marca = f"{GREEN}titular{RESET}" if j.titular else f"{DIM}reserva{RESET}"
+        nota = ""
         if j.chave_env:
-            tem = "definida" if os.environ.get(j.chave_env) else f"{RED}AUSENTE{RESET}"
-            chave = f" · {j.chave_env}: {tem}"
-        print(f"  {BOLD}{nome:<8}{RESET} {j.modelo:<24} {DIM}{marca}{RESET}{chave}")
+            tem = "chave ok" if os.environ.get(j.chave_env) else f"{RED}sem {j.chave_env}{RESET}"
+            nota = f" · {tem}"
+        elif j.transporte == "manual":
+            # Sem URL o widget nao tem o que abrir, e o jurado e' inutilizavel —
+            # e' o caso do MiMo, cujo endereco de chat eu nao inventei.
+            nota = (f" · {j.url}" if j.url
+                    else f" · {YELLOW}sem URL em jurados.toml{RESET}")
+        print(f"  {BOLD}{nome:<{largura}}{RESET} {DIM}{via:<10}{RESET}"
+              f" {j.modelo:<22} {marca}{nota}")
     return 0
 
 
 
 def cmd_noturno(_args: list[str]) -> int:
-    """Escolhe uma decisao e roda. E' o que o timer chama.
+    """Escolhe uma decisao e roda sozinho. E' o que o timer chamaria.
+
+    **Jurado de navegador nao entra aqui, e isso e' o ponto.** O transporte
+    manual espera VOCE colar; as tres da manha ele esperaria as quatro horas do
+    tempo limite e abortaria a decisao inteira. Um torneio noturno so' pode ser
+    composto por quem responde sem humano no circuito.
+
+    Na pratica, hoje isso significa **o jurado Claude sozinho** — o que continua
+    valendo alguma coisa (o handoff ja' dizia que o torneio de um jurado e' util
+    e sem risco), mas nao e' deliberacao: nao ha' com quem discordar, e a
+    votacao vira formalidade. Dito aqui para nao parecer que e' a mesma coisa.
 
     Regra do handoff: UMA decisao por noite. Se ja' ha' torneio parado
     aguardando aprovacao, nao abre outro — acumular documento que ninguem leu
@@ -461,8 +840,23 @@ def cmd_noturno(_args: list[str]) -> int:
         print(f"{DIM}{ident} ja' tem torneio; retomando em vez de recomecar.{RESET}")
         return cmd_retomar([ident])
 
-    print(f"{DIM}decisao da noite: {ident}{RESET}")
-    return cmd_novo([ident])
+    todos = adaptadores.carregar_jurados()
+    sozinhos = [n for n, j in todos.items()
+                if j.titular and j.transporte != "manual"]
+    if not sozinhos:
+        # Todo o juri titular precisa de voce. Melhor nao abrir nada do que
+        # abrir e abortar por tempo limite quatro horas depois.
+        print(f"{YELLOW}o juri titular e' todo de navegador — nada a rodar "
+              f"sozinho.{RESET}")
+        T.notificar("Torneio noturno",
+                    "juri titular exige voce colando; nada foi aberto")
+        return 0
+    manuais = [n for n, j in todos.items() if j.titular and j.transporte == "manual"]
+    if manuais:
+        print(f"{DIM}fora do noturno (exigem voce): {', '.join(manuais)}{RESET}")
+
+    print(f"{DIM}decisao da noite: {ident} · jurados: {', '.join(sozinhos)}{RESET}")
+    return cmd_novo([ident, "--jurados", ",".join(sozinhos)])
 
 
 def cmd_testar(args: list[str]) -> int:

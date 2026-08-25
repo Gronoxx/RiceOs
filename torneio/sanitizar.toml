@@ -1,12 +1,18 @@
-# O que nao pode sair do repositorio.
+# Regras da fronteira de privacidade. ESTE ARQUIVO E' VERSIONADO.
 #
-# Este arquivo E' a fronteira de privacidade do sistema — a condicao 2 do
-# ADR-021. Mudar uma linha aqui muda o que sai da maquina, entao mude com esse
-# peso e confira com `torneio briefing <ID> --so-preview` depois.
+# Por isso ele nao contem UM UNICO literal real: nem nome de pessoa, nem sigla
+# de instituicao, nem identificador. Esses moram em
 #
-# A regra de ouro para julgar se algo deve entrar nesta lista: o briefing
-# sanitizado tem de ser tao apresentavel quanto um resumo de seminario. Se nao
-# for, a sanitizacao falhou e o item volta para o Claude.
+#     ~/.config/rice/torneio-identidades.toml     (fora do git, permissao 600)
+#
+# pela mesma razao que as chaves moram no `secrets.env`: `~/.rice` e' um
+# repositorio, e um dia pode ganhar um remoto. Um arquivo cujo proposito e'
+# proteger o nome do orientador nao pode ser o arquivo que publica o nome do
+# orientador.
+#
+# A condicao 2 do ADR-021 continua valendo: a sanitizacao roda SEMPRE e nao ha'
+# sinalizador para desliga-la. Depois de mudar qualquer linha aqui, confira com
+# `torneio briefing <ID> --so-preview`.
 
 [marcadores]
 # Blocos assim marcados no vault sao removidos inteiros, com o conteudo entre
@@ -22,9 +28,14 @@ fim    = "<!-- /NAO-EXPORTAR -->"
 '/home/[a-zA-Z0-9_.-]+' = "~"
 '~/vault'  = "o repositorio"
 
-# Identificadores de processo e protocolo (formato CNJ e variantes).
+# Identificadores de processo, protocolo de etica e documento pessoal.
+# O CAAE e' o numero do projeto no sistema CEP/CONEP: identifica instituicao,
+# pesquisador e projeto de uma vez, e e' publicamente consultavel.
+'\b[0-9]{8}\.[0-9]\.[0-9]{4}\.[0-9]{4}\b'                    = "[CAAE]"
 '\b[0-9]{7}-[0-9]{2}\.[0-9]{4}\.[0-9]\.[0-9]{2}\.[0-9]{4}\b' = "[PROCESSO]"
 '\b[0-9]{5}\.[0-9]{6}/[0-9]{4}-[0-9]{2}\b'                   = "[PROTOCOLO]"
+'\b[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}\b'                  = "[CPF]"
+'\b[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X]\b'              = "[ORCID]"
 
 # Contato direto.
 '\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b' = "[EMAIL]"
@@ -34,22 +45,79 @@ fim    = "<!-- /NAO-EXPORTAR -->"
 # ao entendimento do problema.
 '\[\[([^\]|]+\|)?([^\]]+)\]\]' = "\\2"
 
-[nomes]
-# Substituidos por papel. Preencher com os nomes reais que aparecem no vault —
-# esta lista comeca vazia de proposito: preenche-la e' decisao do Gustavo, e o
-# `--so-preview` existe para ele conferir o resultado antes do primeiro envio.
+[literatura]
+# Autores de trabalho PUBLICADO nao sao anonimizados, e isto nao e' descuido.
 #
-# Formato:  "Nome Real" = "[ORIENTADOR]"
-# Exemplo:  "Fulano de Tal" = "[ORIENTADOR]"
+# "Corbett e Anderson", "Mello e Graesser", "Bayesian Knowledge Tracing" sao
+# referencias bibliograficas: ja' sao publicas, e apaga-las nao protege ninguem
+# — so' destroi a capacidade do juri de opinar sobre a literatura, que e'
+# exatamente o que se pediu a ele.
+#
+# A distincao que importa nao e' "e' um nome?", e' "esta pessoa esta ligada ao
+# Gustavo?". Orientador, colega de laboratorio e participante de estudo saem.
+# Autor de artigo citado fica.
+#
+# Esta lista serve ao DETECTOR (`suspeitas()`), nao ao substituidor: ela diz
+# quais nomes proprios NAO devem acender alerta na conferencia.
+padroes = [
+  '\b(?:et al\.?|e colaboradores)\b',
+  '\(\d{4}[a-z]?\)',                  # citacao com ano: Anderson (1993)
+  '\b(?:19|20)\d{2}\b',
+]
 
-[instituicoes]
-# Mesma logica dos nomes. Instituicao identifica a pessoa quase tao bem quanto
-# o nome dela, sobretudo em area pequena.
+[deteccao]
+# O substituidor so' troca o que esta listado nas identidades. O que ele nao
+# conhece, passa — e e' justamente o desconhecido que preocupa.
 #
-# Formato:  "Nome da Instituicao" = "[UNIVERSIDADE]"
+# Por isso existe um segundo mecanismo, que NAO remove nada: varre o texto ja'
+# sanitizado atras de nome proprio sobrevivente e apresenta na conferencia.
+# Falso positivo aqui custa cinco segundos de leitura; falso negativo custa um
+# vazamento. O vies e' deliberado.
+ligado = true
+
+# Palavras capitalizadas que sao vocabulario tecnico do projeto e apareceriam
+# em toda conferencia, afogando o que importa. Sao ROTULOS DE ARQUITETURA, nao
+# pessoas — e o texto abaixo e' generico o bastante para ficar no repositorio.
+ignorar = [
+  "Session Planner", "Slow Loop", "Fast Loop", "Detection Layer",
+  "Detection Layers", "Knowledge Graph", "Pedagogical Router", "Unified Brain",
+  "Grafo de Conhecimento", "Knowledge Components", "Productive Failure",
+  "Bayesian Knowledge Tracing", "Cognitive Tutors",
+  "Intelligent Tutoring Systems", "Computer Science",
+  "Artificial Intelligence", "Machine Learning", "Deep Learning",
+  "Large Language Model", "Markdown", "Python", "JSON", "Obsidian",
+]
 
 [limites]
-# Um briefing que estoura isto quase certamente esta' carregando material bruto
-# em vez de contexto reescrito — e material bruto e' o que a condicao 1 do
-# ADR-021 proibe. O erro e' de quem gerou o briefing, nao do envio.
-max_caracteres = 24000
+# Teto reduzido de 24000 para 12000.
+#
+# 24 mil caracteres sao umas dez paginas — folga demais para material bruto
+# passar despercebido. Um briefing honesto e' contexto REESCRITO mais uma
+# pergunta: cabe em duas ou tres paginas. Estourar isto quase sempre significa
+# arquivo colado dentro, que e' o que a condicao 1 do ADR-021 proibe, entao o
+# erro e' de quem gerou e cortar seria esconder o problema.
+max_caracteres = 12000
+
+# Quantos nomes proprios nao reconhecidos bastam para BLOQUEAR em vez de so'
+# avisar. Um pode ser jargao novo; cinco e' briefing que escapou do nivel de
+# abstracao pedido.
+max_suspeitas = 5
+
+[sal]
+# Rotulos de entidade recebem sufixo derivado do identificador da decisao:
+# `[COORTE·a3f1]` num torneio, `[COORTE·9d02]` no seguinte.
+#
+# O que isto resolve: cada briefing pode ser anonimo e o CONJUNTO nao ser. Ao
+# longo de 117 decisoes na mesma conta, "[COORTE] com 240 participantes" na
+# decisao 1 e "[COORTE] com retencao de 62%" na decisao 40 se juntam num perfil
+# se o rotulo for o mesmo. Com sal por decisao, nao se juntam.
+#
+# O que isto NAO resolve: o volume agregado. 117 briefings sobre o mesmo
+# trabalho descrevem o trabalho, com ou sem sal. Contra isso valem as tres
+# medidas fora do codigo — chat novo a cada decisao, historico e treino
+# desligados na conta, e conta separada da pessoal. O sal e' barato e ajuda na
+# margem; nao e' a defesa principal e nao deve ser tratado como se fosse.
+ligado = true
+# Papeis nao sao salgados: "[ORIENTADOR]" ja' e' obviamente a mesma pessoa em
+# todo briefing, e um sufixo so' atrapalharia a leitura sem esconder nada.
+salgar_apenas = "entidades"

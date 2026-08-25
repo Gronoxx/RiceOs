@@ -27,7 +27,10 @@ ferramentas = "Read Grep Glob"
 nome       = "qwen"
 transporte = "openai"
 modelo     = "qwen3.8-max"
-titular    = true
+# Deixou de ser titular quando o juri passou a ser de navegador: pela web o
+# mesmo modelo responde de graca, e por API ele nega tudo com
+# AccessDenied.Unpurchased. Fica registrado para o caso de a conta destravar.
+titular    = false
 # `{workspace}` e' substituido por DASHSCOPE_WORKSPACE_ID do secrets.env. O
 # endereco generico (dashscope-intl) tambem existe e autentica, mas nega todos
 # os modelos com AccessDenied.Unpurchased — o endpoint por conta e' o que vale.
@@ -41,7 +44,9 @@ extra      = { reasoning_effort = "high" }
 nome       = "gemini"
 transporte = "gemini"
 modelo     = "gemini-3.7-flash"
-titular    = true
+# Idem: pela web voce usa o 3.1 Pro completo, que por API nao existe em tier
+# gratuito. Este aqui so' volta a fazer sentido para um torneio sem voce.
+titular    = false
 chave_env  = "GEMINI_API_KEY"
 # `thinking_level` e' parametro do mesmo modelo, nao outro modelo — o padrao
 # dele ja' e' "medium". Custa mais tokens de saida, e no tier gratuito isso
@@ -105,3 +110,66 @@ titular     = false
 base_url    = "https://openrouter.ai/api/v1"
 chave_env   = "OPENROUTER_API_KEY"
 extra       = { provider = { data_collection = "deny" } }
+
+# ── juri de navegador ────────────────────────────────────────────────────────
+#
+# Transporte `manual`: o sistema prepara o texto, VOCE cola no chat e traz a
+# resposta. Nenhum clique, tecla ou requisicao e' simulado — a interacao com o
+# servico e' humana do inicio ao fim, o que e' o motivo de este caminho existir
+# no lugar da automacao de web UI que foi descartada.
+#
+# O que se ganha em troca do trabalho de colar: os modelos COMPLETOS, de graca.
+# Gemini 3.1 Pro e GPT-5 pela web sao os mesmos que, por API, custariam caro; e
+# o Qwen, que a API negava com AccessDenied.Unpurchased, responde normalmente.
+#
+# `url` mora aqui, e nao no codigo, para que trocar de servico — ou de conta —
+# seja editar uma linha. O widget abre exatamente o que estiver escrito.
+# `modelo` e' so' rotulo: quem escolhe o modelo e' voce, na interface do chat.
+
+[[jurado]]
+nome       = "gemini-web"
+transporte = "manual"
+modelo     = "Gemini 3.1 Pro"
+titular    = true
+url        = "https://gemini.google.com/app"
+
+[[jurado]]
+nome       = "chatgpt-web"
+transporte = "manual"
+modelo     = "GPT-5"
+titular    = true
+url        = "https://chatgpt.com/"
+
+[[jurado]]
+nome       = "kimi-web"
+transporte = "manual"
+modelo     = "Kimi K3"
+titular    = false
+url        = "https://www.kimi.com/"
+
+[[jurado]]
+nome       = "qwen-web"
+transporte = "manual"
+modelo     = "Qwen3.8-Max"
+titular    = false
+url        = "https://chat.qwen.ai/"
+
+[[jurado]]
+nome       = "mimo-web"
+transporte = "manual"
+modelo     = "MiMo-V2.5-Pro"
+titular    = false
+# Endereco dado pelo Gustavo em 23/08/2026. Ficou em branco ate' aqui de
+# proposito: eu nao invento URL de chat — se estivesse errada, o widget abriria
+# uma pagina qualquer e voce colaria briefing de tese nela.
+url        = "https://aistudio.xiaomimimo.com/#/c"
+
+[[jurado]]
+nome       = "glm-web"
+transporte = "manual"
+modelo     = "GLM"
+titular    = false
+# Endereco dado pelo Gustavo em 23/08/2026. Existe tambem um jurado `glm` por
+# API mais acima; este e' o mesmo servico pela web, que nao gasta cota nem
+# depende de chave.
+url        = "https://z.ai/chat"
