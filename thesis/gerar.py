@@ -21,7 +21,16 @@ sys.path.insert(0, str(Path(__file__).parent))
 import vault  # noqa: E402
 
 OUTPUT = Path.home() / ".config" / "rice" / "thesis.json"
-DEADLINES = Path(__file__).parent / "prazos.toml"
+# ── PRAZOS FICAM FORA DO GIT ─────────────────────────────────────────────────
+# Eram um arquivo versionado com sigla, data e descricao de cada prazo de
+# candidatura. Isso nao e' falha de seguranca: e' informacao de carreira, e
+# publicar diz a um avaliador para onde mais voce se candidatou e quando se
+# forma. O README existe justamente para ser lido por esse tipo de leitor.
+#
+# Mesmo lugar dos outros dados que nao se versionam neste projeto:
+# ~/.config/rice/. Ausente, `load_deadlines` devolve lista vazia e o resto do
+# relatorio continua funcionando.
+DEADLINES = Path.home() / ".config" / "rice" / "thesis-prazos.toml"
 
 
 def load_deadlines() -> list[dict]:
