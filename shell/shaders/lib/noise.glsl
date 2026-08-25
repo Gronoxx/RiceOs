@@ -61,6 +61,15 @@ float sdBox(vec2 p, vec2 b) {
 
 float sdCircle(vec2 p, float r) { return length(p) - r; }
 
+// Distancia de um ponto ate' um SEGMENTO. Base de tudo que e' tracado: arco
+// eletrico, filete de sombra, rachadura ramificada. Vivia dentro do
+// godspeed.frag; subiu para ca' quando o kagemane passou a precisar dela.
+float sdSegment(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a, ba = b - a;
+    float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+    return length(pa - ba * h);
+}
+
 // Conversao sRGB <-> linear. Interpolar cor em espaco linear evita o cinza
 // lamacento que aparece ao misturar hex diretamente.
 vec3 toLinear(vec3 c) {
@@ -96,4 +105,17 @@ vec3 dither(vec3 color, vec2 fragCoord) {
 // oposto de "limpo". `amount` 0 = so' o fundo; 1 = efeito cheio.
 vec3 calm(vec3 field, vec3 ground, float amount) {
     return mixLinear(ground, field, amount);
+}
+
+// Empurra a saturacao de uma cor sem mexer no matiz nem estourar o brilho.
+//
+// Serve para o caso em que a PALETA do tema e' de proposito discreta (a barra,
+// o terminal e os apps GTK vivem dela) mas o wallpaper precisa de mais corpo.
+// Assim o fundo ganha vibracao sem obrigar a interface inteira a mudar de cor.
+//
+// NAO chamar de `saturate`: o build.sh compila tambem para HLSL (--hlsl 50),
+// onde `saturate` e' funcao interna da linguagem e o nome colidiria.
+vec3 vibrance(vec3 c, float amount) {
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    return clamp(mix(vec3(l), c, amount), 0.0, 1.0);
 }

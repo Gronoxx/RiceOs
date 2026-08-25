@@ -4,13 +4,6 @@
 // ruido em varias frequencias. Isso e' o que da' o ziguezague irregular sem
 // precisar simular fisica. Cada arco tem sua propria "vida" e reacende.
 
-// Distancia de um ponto a um segmento — base do arco.
-float sdSegment(vec2 p, vec2 a, vec2 b) {
-    vec2 pa = p - a, ba = b - a;
-    float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-    return length(pa - ba * h);
-}
-
 void main() {
     vec2  uv     = qt_TexCoord0;
     float aspect = resolution.x / max(resolution.y, 1.0);

@@ -4,7 +4,7 @@ PNGs das silhuetas dos personagens. **Nao versionados** (veja `.gitignore`).
 
 Nomes esperados, um por tema:
 
-    gojo.png  sukuna.png  shikamaru.png  killua.png  higuruma.png
+    gojo.png  sukuna.png  killua.png  higuruma.png
 
 Requisitos:
 

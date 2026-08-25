@@ -21,6 +21,7 @@ apps consumidores (templates/*.tmpl) e recarrega tudo ao vivo, sem logout.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import random
 import re
@@ -266,8 +267,34 @@ def set_theme(name: str, quiet: bool = False) -> None:
 
 # ---------------------------------------------------------------- comandos
 
-def cmd_list(_args) -> None:
+def cmd_list(args) -> None:
     active = current_theme()
+
+    # --json existe para o seletor de tema da barra: um processo so', em vez de
+    # um por tema. Sem ele, o Quickshell teria que abrir 10 subprocessos para
+    # descobrir as cores de cada um — ou repetir a paleta em QML, que e' a
+    # forma classica de o indicador ficar mentindo depois de editar um tema.
+    if getattr(args, "json", False):
+        saida = []
+        for name in list_themes():
+            theme = load_theme(name)
+            meta, pal = theme["meta"], theme["palette"]
+            saida.append({
+                "name":  name,
+                "label": meta.get("label", name),
+                "mode":  meta.get("mode", "dark"),
+                "description": meta.get("description", ""),
+                "active": name == active,
+                "bg":      pal["bg"],
+                "surface": pal["surface"],
+                "fg":      pal["fg"],
+                "accent":  pal["accent"],
+                "accent2": pal["accent2"],
+                "accent3": pal["accent3"],
+            })
+        print(json.dumps(saida))
+        return
+
     for name in list_themes():
         theme = load_theme(name)
         meta = theme["meta"]
@@ -398,7 +425,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="rice", description="motor de temas do ambiente")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("list", help="lista os temas").set_defaults(func=cmd_list)
+    p_list = sub.add_parser("list", help="lista os temas")
+    p_list.add_argument("--json", action="store_true",
+                        help="saida em JSON, com a paleta de cada tema")
+    p_list.set_defaults(func=cmd_list)
     sub.add_parser("current", help="tema ativo").set_defaults(func=cmd_current)
     sub.add_parser("next", help="proximo tema").set_defaults(func=cmd_cycle)
     sub.add_parser("prev", help="tema anterior").set_defaults(func=cmd_cycle)

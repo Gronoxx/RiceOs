@@ -7,23 +7,32 @@
 #
 # Se voce nao quiser troca por horario e sim rotacao aleatoria, use so' o
 # rice-rotate.timer:  systemctl --user disable --now rice-schedule.timer
+#
+# NOTA (23/08/2026): os dois timers estao DESLIGADOS. Este arquivo existe para
+# quando voce quiser liga-los; enquanto isso o tema so' muda quando voce manda.
+# Os seis temas abaixo sao todos os que existem — nature-green, nocturne,
+# neon-void e shikamaru foram removidos.
 
 [[slots]]
 from  = "06:00"
-theme = "nature-green"   # amanhecer: verde e luz filtrada
+theme = "glass-mono"   # comeco do dia: o mais quieto, nao compete com nada
 
 [[slots]]
 from  = "09:00"
-theme = "glass-mono"     # manha de trabalho: o mais quieto, nao compete
+theme = "higuruma"     # manha de trabalho: sepia baixo, luz de teto
 
 [[slots]]
-from  = "14:00"
-theme = "nocturne"       # tarde: contraste moderado, sessao longa
+from  = "12:00"
+theme = "gojo"         # meio do dia: azul frio, contraste moderado
+
+[[slots]]
+from  = "15:00"
+theme = "killua"       # tarde: ciano eletrico, para nao cochilar
 
 [[slots]]
 from  = "19:00"
-theme = "ember"          # noite: quente, baixa fadiga
+theme = "ember"        # noite: quente, baixa fadiga
 
 [[slots]]
 from  = "23:00"
-theme = "neon-void"      # madrugada: alto contraste sobre quase-preto
+theme = "sukuna"       # madrugada: alto contraste sobre quase-preto

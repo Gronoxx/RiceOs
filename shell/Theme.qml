@@ -19,28 +19,35 @@ Singleton {
     readonly property string configPath: Quickshell.env("HOME") + "/.config/rice/theme.json"
 
     // ── identidade ───────────────────────────────────────────────────────
-    property string themeName:  "nocturne"
-    property string themeLabel: "Nocturne"
+    // Estes valores sao o SOCORRO: valem so' enquanto o theme.json nao foi
+    // lido (primeiro quadro do shell, ou o arquivo faltando). Um segundo
+    // depois eles ja foram substituidos pelo tema de verdade.
+    //
+    // Era o `nocturne`, que foi removido. Agora e' o `ember`, e por dois
+    // motivos: e' o mais barato dos seis em GPU, e a paleta e' quente e
+    // neutra — se o shell subir com ela por engano, ninguem estranha.
+    property string themeName:  "ember"
+    property string themeLabel: "Ember"
     property string themeMode:  "dark"
 
     // ── paleta ───────────────────────────────────────────────────────────
-    property color bg:          "#1A1B26"
-    property color bgAlt:       "#16161E"
-    property color surface:     "#24283B"
-    property color surfaceAlt:  "#2F3549"
-    property color overlay:     "#414868"
-    property color fg:          "#C0CAF5"
-    property color fgDim:       "#9AA5CE"
-    property color fgFaint:     "#565F89"
-    property color accent:      "#7AA2F7"
-    property color accent2:     "#BB9AF7"
-    property color accent3:     "#9ECE6A"
-    property color success:     "#9ECE6A"
-    property color warning:     "#E0AF68"
-    property color error:       "#F7768E"
-    property color info:        "#7DCFFF"
-    property color border:      "#3B4261"
-    property color borderFocus: "#7AA2F7"
+    property color bg:          "#1D2021"
+    property color bgAlt:       "#161819"
+    property color surface:     "#282828"
+    property color surfaceAlt:  "#32302F"
+    property color overlay:     "#504945"
+    property color fg:          "#EBDBB2"
+    property color fgDim:       "#BDAE93"
+    property color fgFaint:     "#7C6F64"
+    property color accent:      "#FE8019"
+    property color accent2:     "#8EC07C"
+    property color accent3:     "#D3869B"
+    property color success:     "#B8BB26"
+    property color warning:     "#FABD2F"
+    property color error:       "#FB4934"
+    property color info:        "#83A598"
+    property color border:      "#3C3836"
+    property color borderFocus: "#FE8019"
 
     // Cores-alvo, deliberadamente SEM Behavior.
     //
@@ -50,15 +57,15 @@ Singleton {
     // meio da interpolação `accent` ainda devolve quase a cor antiga. A onda de
     // transição é esse caso — ela anuncia o tema que está chegando, e leria a
     // cor de quem está saindo.
-    property color accentTarget:  "#7AA2F7"
-    property color accent2Target: "#BB9AF7"
+    property color accentTarget:  "#FE8019"
+    property color accent2Target: "#8EC07C"
 
     // ── vidro ────────────────────────────────────────────────────────────
     property real glassOpacity: 0.86
     property int  blurSize:     28
 
     // ── shader do wallpaper (Fase 5) ─────────────────────────────────────
-    property string shaderName:  "aurora"
+    property string shaderName:  "ember"
     property real shaderSpeed:   0.25
     property real shaderReact:   0.5
     property real shaderWarp:    0.3
