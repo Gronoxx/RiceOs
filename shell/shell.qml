@@ -28,9 +28,15 @@ ShellRoot {
 
     HelpOverlay {}
 
-    PowerMenu {}
+    // Devolve ao workspace de origem a janela recolhida que ganhar foco.
+    Minimize {}
 
-    AppMenu {}
+    // Alt+Tab com painel: mostra o que esta aberto, o que voce pegaria se
+    // soltasse agora, e em que ordem. Registra atalhos globais; quem os aciona
+    // e' o hyprland.lua com hl.dsp.global.
+    Switcher {}
+
+    PowerMenu {}
 
     SettingsPanel {}
 
