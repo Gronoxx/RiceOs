@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Abre o Zen NA SESSAO EM QUE VOCE ESTA.
+#
+#     rice-zen [argumentos do zen]      ex.: rice-zen --private-window
+#
+# ── O PROBLEMA QUE ISTO RESOLVE ──────────────────────────────────────────────
+# Neste computador o Plasma e o Hyprland ficam vivos AO MESMO TEMPO. O Zen, como
+# todo navegador da familia Firefox, aceita uma unica instancia por perfil:
+# quando ja existe uma rodando, o processo novo nao abre janela nenhuma — ele
+# entrega o pedido para a instancia viva e sai.
+#
+# E as duas sessoes compartilham o MESMO barramento D-Bus do usuario
+# (/run/user/1000/bus). Entao, com o Zen aberto no Plasma, clicar no Zen aqui no
+# Hyprland abre uma janela de verdade... la' no Plasma, onde voce nao esta
+# olhando. Do lado de ca' o clique parece simplesmente nao fazer nada.
+#
+# E' a mesma armadilha do Spectacle, que pedia a captura ao portal do Plasma.
+#
+# Medido em 24/08/2026: zen-bin PID 3816 com WAYLAND_DISPLAY=wayland-0 e
+# XDG_CURRENT_DESKTOP=KDE, iniciado as 18:52; o Hyprland subiu as 18:55.
+#
+# ── O QUE ESTE SCRIPT FAZ ────────────────────────────────────────────────────
+# Detecta o caso e AVISA na tela em vez de falhar em silencio. Nao existe jeito
+# de trazer para ca' uma janela que nasceu na outra sessao: quem desenha aquela
+# janela e' o kwin, nao o Hyprland.
+#
+# Se voce quiser os dois navegadores abertos ao mesmo tempo, um em cada sessao,
+# o caminho e' um PERFIL SEPARADO — e' a unica coisa que o Firefox aceita:
+#     zen-browser -P hyprland --no-remote
+# O perfil novo comeca vazio (marcadores e historico moram no perfil, nao na
+# conta), entao vale a pena so' se voce for usar as duas sessoes em paralelo de
+# verdade. E' o mesmo perfil separado que o torneio pede, pelo mesmo motivo:
+# separar contextos que nao deveriam se misturar.
+
+set -u
+
+ZEN=/opt/zen-browser-bin/zen-bin
+
+# ── procura uma instancia em OUTRA sessao grafica ────────────────────────────
+# `pgrep -x` casa pelo nome do executavel, nao pela linha de comando: com `-f`
+# o padrao casaria com o proprio script e ele se acharia.
+#
+# Os processos filhos do Zen (abas, GPU, rede) tambem se chamam zen-bin. O que
+# os separa do principal e' `-contentproc` na linha de comando.
+sessao_atual="${WAYLAND_DISPLAY:-}"
+outra=""
+outro_pid=""
+
+for pid in $(pgrep -x zen-bin 2>/dev/null); do
+    tr '\0' '\n' < "/proc/$pid/cmdline" 2>/dev/null | grep -qx -- '-contentproc' && continue
+    onde=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | sed -n 's/^WAYLAND_DISPLAY=//p' | head -1)
+    if [ -n "$onde" ] && [ "$onde" != "$sessao_atual" ]; then
+        outra="$onde"
+        outro_pid="$pid"
+        break
+    fi
+done
+
+if [ -z "$outra" ]; then
+    exec "$ZEN" "$@"
+fi
+
+# ── avisa ────────────────────────────────────────────────────────────────────
+desktop=$(tr '\0' '\n' < "/proc/$outro_pid/environ" 2>/dev/null | sed -n 's/^XDG_CURRENT_DESKTOP=//p' | head -1)
+[ -z "$desktop" ] && desktop="outra sessao"
+
+recado="Zen ja esta aberto na sessao do $desktop. Um perfil aceita uma instancia so': a janela nova abriria la', invisivel daqui. Feche-o la' (Super+Esc alterna) ou use um perfil separado — veja o comentario do rice-zen."
+
+echo "rice-zen: $recado" >&2
+
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    # O daemon de notificacao do D-Bus e' do plasmashell — um notify-send daqui
+    # apareceria na OUTRA tela, que e' exatamente o problema que estamos
+    # relatando. `hyprctl notify` desenha no proprio compositor.
+    hyprctl notify 0 9000 "rgb(e5c07b)" "$recado" >/dev/null 2>&1
+else
+    command -v notify-send >/dev/null 2>&1 && notify-send -u normal "Zen" "$recado"
+fi
+
+exit 1

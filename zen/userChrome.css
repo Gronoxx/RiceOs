@@ -1,3 +1,23 @@
+/* ⚠ NAO APLIQUE ESTE ARQUIVO SEM TESTAR — 25/08/2026
+ *
+ * Este CSS ficou anos escrito e NUNCA ativo: o rice-setup-zen procurava o
+ * perfil em ~/.zen, mas o Zen 1.21 usa ~/.config/zen, entao os symlinks nunca
+ * chegavam ao perfil de verdade. Em 24/08/2026 eu consertei o caminho — e o
+ * arquivo entrou em vigor pela primeira vez, sem nunca ter sido validado
+ * contra a versao atual do navegador.
+ *
+ * O resultado apareceu no dia seguinte: abrir uma aba nova e nao conseguir
+ * voltar para a anterior nem alcancar a barra lateral. O suspeito e' a regra
+ * de `#titlebar { display: none }` logo abaixo: no Firefox aquilo e' so' a
+ * barra de titulo, mas o Zen POE A FAIXA DE ABAS ali dentro.
+ *
+ * Esta desligado no perfil (o symlink foi removido e a chave
+ * toolkit.legacyUserProfileCustomizations.stylesheets voltou para false).
+ *
+ * Para reintroduzir: uma regra por vez, reiniciando o Zen e conferindo abas e
+ * barra lateral a cada passo. Comece SEM a regra do #titlebar.
+ */
+
 /* Zen Browser — cromo enxuto, integrado ao tema.
  *
  * As CORES nao estao aqui: vem de colors.css, gerado por `rice`. Este arquivo

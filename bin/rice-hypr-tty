@@ -2,19 +2,32 @@
 # Lanca o Hyprland a partir de um terminal virtual (TTY), SEM encerrar a
 # sessao do Plasma.
 #
-# As duas sessoes ficam vivas ao mesmo tempo; voce alterna com Ctrl+Alt+F<n>.
-# Nada do que estiver rodando no Plasma e' interrompido.
+# ── ESTE NAO E' MAIS O CAMINHO NORMAL ────────────────────────────────────────
+# Desde 24/08/2026 o Hyprland e' a sessao PADRAO: o computador liga, o SDDM
+# aparece e ja vem com "Hyprland" selecionado. Nao ha nada a digitar.
 #
-# Uso: em um TTY livre (Ctrl+Alt+F3), faca login e rode:
+# Este script continua aqui para o caso em que voce quer as DUAS sessoes vivas
+# ao mesmo tempo — entrar no Plasma e, de dentro dele, subir o Hyprland em
+# outro TTY para comparar uma coisa com a outra. Nada do que estiver rodando no
+# Plasma e' interrompido.
+#
+# O preco de manter as duas juntas esta documentado abaixo: o monitor fantasma,
+# o Zen que so' aceita uma instancia por perfil, e as notificacoes e portais que
+# pertencem a quem chegou primeiro no barramento D-Bus compartilhado.
+#
+# Uso: do Plasma, `sudo chvt 3`, faca login no terminal que aparecer e rode:
 #     rice-hypr-tty
+#
+# NAO use Ctrl+Alt+F<n> para alternar: a tecla Fn deste teclado esta quebrada.
+# O caminho de volta e' Super+Esc de dentro do Hyprland.
 
 set -euo pipefail
 
 if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ]; then
     echo "Voce esta DENTRO de uma sessao grafica." >&2
     echo "Este script e' para ser rodado de um TTY texto:" >&2
-    echo "  1. aperte Ctrl+Alt+F3" >&2
-    echo "  2. faca login" >&2
+    echo "  1. rode:  sudo chvt 3        (Ctrl+Alt+F3 depende do Fn, que esta quebrado)" >&2
+    echo "  2. faca login no terminal que aparecer" >&2
     echo "  3. rode:  rice-hypr-tty" >&2
     exit 1
 fi
@@ -25,12 +38,63 @@ echo
 
 # O Plasma continua no tty1. Avisamos o caminho de volta ANTES de trocar de
 # compositor, porque depois disso a tela ja e' outra.
-echo "  Ctrl+Alt+F1   volta para o Plasma (que segue rodando)"
-echo "  Ctrl+Alt+F$(echo "$tty_now" | tr -dc '0-9')   volta para ca'"
-echo "  Super+Shift+Q encerra o Hyprland e devolve este TTY"
+#
+# Ctrl+Alt+F<n> NAO entra nesta lista de proposito: depende da tecla Fn, que
+# neste teclado esta quebrada. Dizer um caminho de volta que o teclado nao faz
+# e' pior que nao dizer nenhum — foi assim que ele ja' ficou preso duas vezes.
+echo "  COMO VOLTAR:"
+echo "    Super+Esc      alterna para o Plasma (as duas sessoes seguem vivas)"
+echo "    Super+Shift+Q  encerra o Hyprland e devolve este TTY"
+echo "    Super+/  ou  Super+H   mostra todos os atalhos"
+echo
+echo "  Se a tela ficar preta ou o shell nao subir, o log fica em:"
+echo "    ${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hyprland-tty.log"
 echo
 echo "iniciando em 3s…"
 sleep 3
+
+# ── MONITOR FANTASMA ─────────────────────────────────────────────────────────
+# Este TTY herda WAYLAND_DISPLAY e DISPLAY da sessao do Plasma, que continua
+# viva. O sintoma nao parece de monitor: aparece um segundo ponto de workspace
+# na barra e, ao clicar nele, o foco e o CURSOR vao para uma tela que nao
+# existe fisicamente. Da' a impressao de que a seta sumiu.
+#
+# A causa esta no backend Wayland do aquamarine, que sobe JUNTO com o DRM
+# sempre que consegue se conectar a um compositor. Ele chama
+# wl_display_connect(NULL) — e aqui esta a armadilha:
+#
+#     quando WAYLAND_DISPLAY nao esta definida, o libwayland NAO desiste.
+#     Ele assume o nome padrao "wayland-0", que e' o socket do kwin.
+#
+# Por isso a versao anterior deste script, que fazia `unset WAYLAND_DISPLAY`,
+# nunca resolveu: apagar a variavel e' exatamente o caso em que o padrao entra
+# em acao. Medido em 24/08/2026: monitor WAYLAND-1, 1280x720, em 1920,0, com o
+# log do aquamarine registrando "Output WAYLAND-1: initialized".
+#
+# O conserto e' apontar a variavel para um socket que NAO existe: a conexao
+# falha, o backend Wayland desiste e sobra so' o DRM, que e' o que queremos.
+# O Hyprland sobrescreve WAYLAND_DISPLAY assim que cria o socket dele — e tem
+# de sobrescrever mesmo, senao nao conseguiria rodar aninhado, que e' um modo
+# que ele suporta. Nada aqui e' lido antes disso.
+#
+# O hypr/hyprland.lua tambem desativa a saida WAYLAND-1 por regra de monitor.
+# Sao duas travas de proposito: esta impede o backend de nascer; a de la' vale
+# se o Hyprland algum dia subir por outro caminho que nao este script.
+export WAYLAND_DISPLAY=rice-sem-aninhamento
+unset DISPLAY
+
+# ── ACENTOS EM APPS GTK4 ─────────────────────────────────────────────────────
+# Mesma variavel que o hypr/hyprland.lua define com hl.env. Esta aqui tambem,
+# de proposito, e nao e' redundancia inutil:
+#
+#   hl.env  vale para o que o COMPOSITOR lanca. Se um processo intermediario
+#           (o dock, o lancador, um terminal) subir por fora desse caminho,
+#           ele nao repassa a variavel e tudo que ELE abrir fica sem acento.
+#   aqui    entra no ambiente do proprio processo Hyprland, entao TODO
+#           descendente herda, nao importa quem lancou quem.
+#
+# Sem ela, ' e ~ viram tecla crua em GTK4 — no Ghostty saem como ESC.
+export GTK_IM_MODULE=simple
 
 # Variaveis que o Hyprland espera ao subir fora de um display manager.
 export XDG_CURRENT_DESKTOP=Hyprland
@@ -44,4 +108,14 @@ export XDG_CURRENT_DESKTOP=Hyprland
 # Log proprio, para diagnosticar sem depender do journal da outra sessao.
 LOG="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hyprland-tty.log"
 
-exec Hyprland &> "$LOG"
+# ── POR QUE start-hyprland E NAO Hyprland ────────────────────────────────────
+# `start-hyprland` e' o lancador oficial do pacote (e' ele que o
+# /usr/share/wayland-sessions/hyprland.desktop chama, ou seja, e' por ele que a
+# sessao sobe pelo SDDM). Ele nao substitui o compositor: roda o Hyprland como
+# filho, com um watchdog, e cuida do ciclo de vida.
+#
+# Chamar `Hyprland` direto funcionava, mas o proprio log avisava:
+# "Hyprland is being launched without start-hyprland. This is highly advised
+# against." Usando o mesmo lancador nos dois caminhos, o que voce testa aqui e'
+# exatamente o que acontece no boot.
+exec start-hyprland &> "$LOG"
