@@ -28,19 +28,49 @@ Scope {
 
     Process { id: runner }
 
+    // ── SUSPENDER SO' APARECE SE EXISTIR ─────────────────────────────────────
+    // Nesta maquina `sleep.target`, `suspend.target` e `hibernate.target` estao
+    // MASCARADOS no systemd (links para /dev/null feitos em 21/05/2026, antes
+    // deste projeto — provavelmente por causa do NVIDIA, que costuma travar ao
+    // voltar). Com eles mascarados, `systemctl suspend` falha em silencio: o
+    // menu fechava e nada acontecia.
+    //
+    // Em vez de esconder por constante, perguntamos ao logind. Se um dia a
+    // suspensao for reabilitada, o botao volta sozinho.
+    // "yes" = pode; "challenge" = pode, vai pedir senha; "no"/"na" = nao existe.
+    property bool podeSuspender: false
+
+    Process {
+        running: true
+        command: ["busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1",
+                  "org.freedesktop.login1.Manager", "CanSuspend"]
+        stdout: StdioCollector {
+            onStreamFinished: root.podeSuspender =
+                text.indexOf("yes") >= 0 || text.indexOf("challenge") >= 0
+        }
+    }
+
     function run(cmd) {
         runner.command = ["sh", "-c", cmd];
         runner.running = true;
         root.hide();
     }
 
-    readonly property var actions: [
+    readonly property var actions: root.podeSuspender
+        ? root.todasAcoes
+        : root.todasAcoes.filter(function (a) { return a.label !== "Suspender"; })
+
+    readonly property var todasAcoes: [
         { icon: "󰌾", label: "Bloquear",  hint: "Super+L",  confirm: false,
           cmd: "hyprlock" },
         { icon: "󰤄", label: "Suspender", hint: "",         confirm: false,
           cmd: "systemctl suspend" },
         { icon: "󰗽", label: "Sair",      hint: "Super+Shift+Q", confirm: true,
-          cmd: "hyprctl dispatch exit" },
+          // FORMA LUA, obrigatoria. `hyprctl dispatch exit` — a sintaxe
+          // classica — responde "expected a dispatcher" desde a migracao da
+          // config para Lua, e o botao nao fazia NADA. O Super+Shift+Q sempre
+          // funcionou porque o bind usa hl.dsp.exit() direto.
+          cmd: "hyprctl dispatch 'hl.dsp.exit()'" },
         { icon: "󰜉", label: "Reiniciar", hint: "",         confirm: true,
           cmd: "systemctl reboot" },
         { icon: "󰐥", label: "Desligar",  hint: "",         confirm: true,

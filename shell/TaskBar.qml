@@ -76,11 +76,32 @@ RowLayout {
                 cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton
 
+                // SINTAXE LUA, nao a classica.
+                //
+                // Ate' 23/08/2026 isto era `dispatch("focuswindow address:...")`,
+                // a forma de sempre. Com a config em Lua ela NAO funciona: o
+                // compositor devolve "')' expected near 'address'" e nada
+                // acontece — em silencio, porque o erro volta para quem chamou e
+                // nao vai para o log. Ou seja, clicar aqui nao fazia nada desde
+                // a migracao. Conferido a mao.
                 onClicked: mouseEvent => {
+                    // O 0x TEM de entrar aqui. O Quickshell entrega o
+                    // endereco SEM prefixo ("55e82a894030") e o Hyprland so'
+                    // casa COM ("0x55e82a894030") — o dispatch e' aceito, nao
+                    // acha janela nenhuma e nao faz nada, em silencio. E' a
+                    // mesma armadilha que ja tinha custado uma sessao no
+                    // Minimize.qml; aqui ela deixou os itens da barra de
+                    // janelas inertes desde que foram escritos. Medido com
+                    // clique injetado em 25/08/2026.
+                    const bruto = String(task.modelData.address || "");
+                    const end = bruto.indexOf("0x") === 0 ? bruto : "0x" + bruto;
+                    const alvo = "[[address:" + end + "]]";
                     if (mouseEvent.button === Qt.MiddleButton) {
-                        Hyprland.dispatch("closewindow address:" + task.modelData.address);
+                        // `close` ignora o seletor de janela: foca primeiro.
+                        Hyprland.dispatch("hl.dsp.focus({ window = " + alvo + " })");
+                        Hyprland.dispatch("hl.dsp.window.close()");
                     } else {
-                        Hyprland.dispatch("focuswindow address:" + task.modelData.address);
+                        Hyprland.dispatch("hl.dsp.focus({ window = " + alvo + " })");
                     }
                 }
             }

@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Devolve uma janela recolhida ao workspace de onde ela saiu.
+#
+#     rice-restore <endereco>       ex.: rice-restore 0x55e82ac9c590
+#
+# Chamado pelo shell/Minimize.qml quando uma janela que esta numa gaveta ganha
+# foco — o que acontece quando voce clica nela no dock ou na barra de janelas.
+#
+# ── POR QUE ISTO PRECISA EXISTIR ─────────────────────────────────────────────
+# Clicar no dock so' FOCA a janela. Focar uma janela que vive num workspace
+# especial faz o Hyprland REVELAR a gaveta: a janela aparece como sobreposicao
+# e some de novo assim que o foco sai. Isso e' espiar, nao restaurar. Aqui ela
+# volta de verdade para o workspace normal, a gaveta fecha e o foco fica nela.
+
+set -u
+ENDERECO="${1:-}"
+[ -z "$ENDERECO" ] && exit 0
+REGISTRO="${XDG_CACHE_HOME:-$HOME/.cache}/rice-minimizadas"
+[ -f "$REGISTRO" ] || exit 0
+
+linha=$(grep "^${ENDERECO}	" "$REGISTRO" 2>/dev/null | tail -1)
+[ -z "$linha" ] && exit 0          # nao fomos nos que recolhemos: nao mexe
+
+destino=$(printf '%s' "$linha" | cut -f2)
+gaveta=$(printf '%s' "$linha" | cut -f3)
+[ -z "$destino" ] && destino=1
+
+# Esconde a gaveta ANTES de mover. Na ordem inversa, o Hyprland fecha um
+# especial que ja ficou vazio e o toggle seguinte o REABRE vazio na tela.
+visivel=$(hyprctl monitors -j 2>/dev/null | python3 -c '
+import json, sys
+try:
+    for m in json.load(sys.stdin):
+        sw = m.get("specialWorkspace") or {}
+        if sw.get("name"):
+            print(sw["name"]); break
+except Exception:
+    pass
+')
+if [ -n "$gaveta" ] && [ "$visivel" = "special:$gaveta" ]; then
+    hyprctl dispatch "hl.dsp.workspace.toggle_special([[$gaveta]])" >/dev/null
+fi
+
+hyprctl dispatch "hl.dsp.window.move({ window = [[address:$ENDERECO]], workspace = [[$destino]] })" >/dev/null
+hyprctl dispatch "hl.dsp.focus({ window = [[address:$ENDERECO]] })" >/dev/null
+
+# ── TRAZER PARA FRENTE ───────────────────────────────────────────────────────
+# O gancho de `window.active` no hypr/hyprland.lua eleva toda janela que ganha
+# o foco. Aqui ele NAO ajuda: quem revelou esta janela na gaveta foi o clique
+# no dock, entao ela ja era a janela ativa quando este script comecou — e o
+# Hyprland nao emite `window.active` de novo para quem ja estava ativa.
+#
+# Medido em 24/08/2026: sem esta linha a janela volta para o workspace certo,
+# com o teclado, e fica DESENHADA ATRAS das outras. Voce digita as cegas.
+hyprctl dispatch 'hl.dsp.window.bring_to_top()' >/dev/null
+
+# ── poda ─────────────────────────────────────────────────────────────────────
+# Endereco morre com a janela. Sem podar, o registro cresceria para sempre e
+# um endereco reaproveitado pelo Hyprland restauraria a janela errada.
+vivos=$(hyprctl clients -j 2>/dev/null | python3 -c '
+import json, sys
+try: print("\n".join(c["address"] for c in json.load(sys.stdin)))
+except Exception: pass
+')
+# Os dados vao por ARGUMENTO, nao por stdin: um heredoc com o programa mais um
+# herestring com os dados disputam a mesma entrada, e o script sai vazio.
+python3 -c '
+import sys, pathlib
+registro, restaurado, brutos = sys.argv[1], sys.argv[2], sys.argv[3]
+vivos = {ln.strip() for ln in brutos.splitlines() if ln.strip()}
+p = pathlib.Path(registro)
+linhas = [l for l in p.read_text().splitlines() if l.strip()]
+mantidas = [l for l in linhas
+            if l.split("\t")[0] != restaurado and l.split("\t")[0] in vivos]
+p.write_text("\n".join(mantidas) + ("\n" if mantidas else ""))
+' "$REGISTRO" "$ENDERECO" "$vivos"

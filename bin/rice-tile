@@ -32,7 +32,21 @@ if [ "$action" = "toggle" ]; then
 fi
 
 # Lista os endereços das janelas desta área que estão no estado errado.
-targets=$(hyprctl clients -j | python3 - "$workspace" "$action" <<'PY'
+#
+# ── DOIS REDIRECIONAMENTOS DISPUTANDO O stdin ────────────────────────────────
+# A versão anterior era `hyprctl clients -j | python3 - "$ws" "$act" <<EOF`.
+# O `-` manda o Python ler o PROGRAMA da entrada padrão, e o heredoc também
+# escreve nela. O heredoc vence, por ser o último redirecionamento; então o
+# Python recebia o programa e, ao chegar em json.load(sys.stdin), encontrava
+# o resto do heredoc: vazio. Resultado: JSONDecodeError e, com `set -e`, o
+# script morria antes de tocar em qualquer janela.
+#
+# Ou seja, o Super+G nunca funcionou, por DOIS motivos independentes: este e
+# a sintaxe antiga do dispatch, logo abaixo. Descoberto em 24/08/2026.
+#
+# O conserto é dar a cada coisa o seu canal: programa em `-c`, dados pelo
+# stdin, parâmetros por argumento.
+targets=$(hyprctl clients -j | python3 -c '
 import json, sys
 ws, action = int(sys.argv[1]), sys.argv[2]
 want_float = (action == "float")
@@ -41,12 +55,12 @@ for c in json.load(sys.stdin):
         continue
     if c.get("floating") != want_float:
         print(c["address"])
-PY
-)
+' "$workspace" "$action")
 
 count=0
 for addr in $targets; do
-    hyprctl dispatch togglefloating "address:$addr" >/dev/null 2>&1 && count=$((count + 1))
+    hyprctl dispatch "hl.dsp.window.float({ window = [[address:$addr]], action = [[toggle]] })" \
+        >/dev/null 2>&1 && count=$((count + 1))
 done
 
 case "$action" in

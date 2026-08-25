@@ -11,6 +11,28 @@ local C = dofile(home .. "/.config/hypr/colors.lua")
 hl.monitor({ output = "HDMI-A-1", mode = "1920x1080@119.99", position = "0x0", scale = 1 })
 hl.monitor({ output = "",         mode = "preferred",        position = "auto",  scale = "auto" })
 
+-- ── MONITOR FANTASMA (WAYLAND-1) ─────────────────────────────────────────────
+-- Sintoma: aparece um SEGUNDO ponto de workspace na barra. Clicar nele manda o
+-- foco e o cursor para uma tela que nao existe fisicamente — a seta some e o
+-- teclado deixa de responder, porque o foco esta num monitor invisivel.
+--
+-- Causa (medida em 24/08/2026, no log do aquamarine): esta sessao sobe de um
+-- TTY com o Plasma AINDA VIVO. O backend Wayland do aquamarine chama
+-- wl_display_connect(NULL) e o libwayland, quando WAYLAND_DISPLAY nao esta
+-- definido, NAO desiste: ele assume o nome padrao "wayland-0" — que e'
+-- exatamente o socket do kwin. A conexao da' certo, o backend Wayland sobe
+-- junto com o DRM e cria uma saida extra de 1280x720 em 1920,0.
+--
+-- Por isso o `unset WAYLAND_DISPLAY` que estava no rice-hypr-tty nunca
+-- resolveu: apagar a variavel e' justamente o caso em que o padrao entra em
+-- acao. O script agora aponta a variavel para um socket inexistente, que e' o
+-- conserto de raiz; esta linha e' a rede de seguranca, e vale mesmo se o
+-- Hyprland subir por um caminho que nao seja o script.
+--
+-- Se um dia voce QUISER rodar o Hyprland aninhado dentro de outra sessao para
+-- testar, comente esta linha: e' ela que apagaria a unica tela que voce teria.
+hl.monitor({ output = "WAYLAND-1", disabled = true })
+
 -- ═══════════════════════════════════════════════════════ ambiente
 -- NVIDIA: o driver 610 tem explicit sync, entao nao o desligamos aqui.
 -- Se a tela congelar, veja a nota no fim do arquivo.
@@ -31,6 +53,25 @@ hl.env("QT_QPA_PLATFORMTHEME",                 "kde")
 -- hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION",  "1")
 hl.env("QT_AUTO_SCREEN_SCALE_FACTOR",          "1")
 hl.env("GDK_BACKEND",                          "wayland,x11")
+
+-- ACENTOS E APOSTROFO EM APPS GTK4 — nao tire esta linha.
+--
+-- O layout e' us+intl, em que ' e' um ACENTO MORTO: quem monta o caractere
+-- final e' o cliente, nao o compositor. Sem IM_MODULE, o GTK4 escolhe o modulo
+-- "wayland", que espera um servidor de metodo de entrada (fcitx, ibus) para
+-- compor — e nao ha nenhum rodando aqui. O acento morto entao vaza como tecla
+-- crua: no Ghostty ele chegava como ESC.
+--
+-- Medido em 23/08/2026, digitando  t + acento + e  dentro do Ghostty:
+--    sem a variavel:            t^[e     (ESC no meio, acento perdido)
+--    GTK_IM_MODULE=simple:      té      (correto)
+--
+-- Por que passou despercebido: apps GTK3 (nwg-drawer) e o Zen ja compunham
+-- certo por conta propria. So' o GTK4 quebrava — e o Ghostty e' GTK4.
+-- Repetida em bin/rice-hypr-tty, no ambiente do processo Hyprland: hl.env so'
+-- alcanca o que o compositor lanca DIRETO, e um app aberto pelo dock herda o
+-- ambiente do dock, nao o do compositor.
+hl.env("GTK_IM_MODULE",                        "simple")
 hl.env("MOZ_ENABLE_WAYLAND",                   "1")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT",         "auto")
 hl.env("SDL_VIDEODRIVER",                      "wayland")
@@ -124,7 +165,20 @@ hl.config({
         kb_variant = "intl",
         kb_model   = "pc105",
 
-        follow_mouse  = 1,
+        -- FOCO POR CLIQUE, nao por passagem do mouse.
+        --
+        -- 1 (o padrao) e' "focus follows mouse": passar a seta por cima de uma
+        -- janela ja' rouba o teclado dela. Aqui, onde tudo abre flutuante e
+        -- centralizado, as janelas se cobrem — e o efeito medido foi este:
+        -- voce clica no Ghostty, ele recebe o foco mas NAO vem para frente,
+        -- voce move a seta para digitar, ela cruza a janela que ficou por cima
+        -- e o teclado vai junto. Da' a sensacao de perder o controle da janela.
+        --
+        -- 2 = detached: a seta continua entregando rolagem e hover para a
+        -- janela sob ela (da' para rolar uma janela de fundo sem foca-la, como
+        -- no macOS), mas o TECLADO so' troca de dono no clique. E' o que o
+        -- Plasma e o Windows fazem, e o que a mao ja espera.
+        follow_mouse  = 2,
         sensitivity   = 0,
         accel_profile = "flat",
 
@@ -155,6 +209,108 @@ hl.animation({ leaf = "workspaces",    enabled = true, speed = 5.0, bezier = "gl
 hl.animation({ leaf = "workspacesIn",  enabled = true, speed = 5.0, bezier = "glide",  style = "slidefade 15%" })
 hl.animation({ leaf = "workspacesOut", enabled = true, speed = 5.0, bezier = "glide",  style = "slidefade 15%" })
 
+-- ═══════════════════════════════════════════════════════ barras de titulo
+-- O Hyprland aceita o pedido de decoracao do lado do SERVIDOR e desenha... so'
+-- a borda. Nenhuma barra, nenhum botao de fechar. Nao ha opcao para desligar
+-- isso: as 353 chaves de `hyprctl descriptions` foram varridas. O resultado e'
+-- que Ghostty, Dolphin, Okular e Kate abrem sem lugar nenhum para clicar e
+-- fechar — e num ambiente onde tudo abre flutuante, isso e' grave.
+--
+-- O hyprbars (hyprwm/hyprland-plugins, o mesmo autor do compositor) resolve
+-- desenhando a barra pelo compositor. Fica igual em todo app, e as cores vem
+-- da paleta: trocar de tema troca as barras junto.
+--
+-- SEGURANCA DE VERSAO: o pacote e' `hyprland-plugin-hyprbars`, que depende de
+-- `hyprland>=0.56.0 hyprland<0.57.0`. O pacman impede a dessincronizacao — um
+-- upgrade do compositor fica bloqueado ate o plugin acompanhar. Se ainda assim
+-- a .so faltar, este bloco falha e a sessao sobe sem barras; nao derruba nada.
+hl.plugin.load("/usr/lib/libhyprbars.so")
+
+hl.config({
+    plugin = {
+        hyprbars = {
+            bar_height     = 34,
+            bar_color      = C.surface,
+            ["col.text"]   = C.fg_dim,
+            bar_text_size  = 11,
+            bar_text_font  = "JetBrainsMono Nerd Font",
+            bar_text_align = "center",
+            bar_padding        = 12,
+            bar_button_padding = 9,
+            -- Sem estes dois a barra briga com decoration:rounding e a janela
+            -- sai quadrada em cima e redonda embaixo.
+            bar_part_of_window         = true,
+            bar_precedence_over_border = true,
+            bar_buttons_alignment      = "left",
+            -- O simbolo so' aparece com o ponteiro em cima. Em repouso sao tres
+            -- circulos limpos — a leitura e' a cor, nao o glifo.
+            icon_on_hover = true,
+            -- Janela sem foco: circulos apagados, como no macOS.
+            inactive_button_color = C.overlay,
+        },
+    },
+})
+
+-- Tres botoes redondos a esquerda, na ordem do macOS. As cores sao os PAPEIS
+-- semanticos da paleta, nao vermelho/amarelo/verde literais: assim acompanham
+-- o tema em vez de destoar dele.
+--
+-- A assinatura e' uma TABELA { bg_color, fg_color, size, icon, action } — foi
+-- lida do proprio binario, que rejeita qualquer outra forma em silencio: com
+-- argumentos posicionais a chamada "funciona" e nenhum botao aparece.
+--
+-- Os simbolos sao × − + em vez de glifos de Nerd Font: ja houve um caso neste
+-- projeto em que o glifo escolhido virou outro desenho na fonte instalada.
+-- Estes tres existem em qualquer fonte.
+--
+-- O Hyprland nao tem "minimizar". O workspace especial e' o equivalente
+-- honesto: a janela sai da tela e volta pelo dock, que mostra as abertas.
+--
+-- Recolher e' script, e nao uma linha, porque mover para o especial NAO basta:
+-- ao ganhar uma janela o workspace especial se ABRE sozinho, sobreposto ao
+-- atual, e a janela continua na tela. O `rice-minimize` confere o estado e
+-- esconde. O porque completo esta escrito la' dentro.
+local function botao(cor, simbolo, acao)
+    hl.plugin.hyprbars.add_button({
+        bg_color = cor,
+        fg_color = C.bg_alt,
+        size     = 12,
+        icon     = simbolo,
+        action   = acao,
+    })
+end
+
+-- ATENCAO AO FORMATO DA ACAO. Com config em Lua, o `hyprctl dispatch` NAO
+-- aceita mais a forma classica: `hyprctl dispatch killactive` responde
+-- "expected a dispatcher", e qualquer coisa com espaco ou dois-pontos
+-- (`fullscreen 1`, `movetoworkspacesilent special:x`) morre no parser de Lua
+-- antes de chegar ao compositor. O argumento tem que ser uma EXPRESSAO Lua.
+--
+-- Isso nao da erro visivel: o botao simplesmente nao faz nada quando clicado.
+-- As tres formas abaixo foram executadas a mao e conferidas pelo efeito.
+botao(C.error,   "×", [[hyprctl dispatch 'hl.dsp.window.close()']])
+botao(C.warning, "−", home .. "/.rice/bin/rice-minimize")
+-- O botao verde NAO usa o modo tela cheia do compositor. Ver o cabecalho do
+-- rice-maximize: com uma janela em tela cheia, o Hyprland desenha as
+-- flutuantes por cima mas entrega o INPUT para a de baixo — a janela fica na
+-- sua frente e nao aceita clique, arrasto nem teclado. Medido em 24/08/2026.
+-- Aqui "maximizar" mantem a janela solta e a estica ate' a area util.
+botao(C.success, "+", home .. "/.rice/bin/rice-maximize")
+
+-- A janela recolhida NAO se perde: ela continua no dock, com o ponto de
+-- "aberta" embaixo do icone, e um clique a traz de volta. Conferido — o
+-- nwg-dock lista janelas de workspace especial como qualquer outra.
+
+-- BARRA DUPLA: se algum dia um app aparecer com DUAS barras — a do hyprbars e
+-- a que ele mesmo desenha — a saida e' uma window_rule desligando o plugin
+-- para aquela classe. A chave e' `plugin:hyprbars:enabled`.
+--
+-- Conferido em 23/08/2026 com Zen, EasyEffects, Ghostty, Dolphin e Okular:
+-- NENHUM precisa disso. Todos pedem decoracao ao servidor e abrem mao da
+-- propria barra, entao o hyprbars nao concorre com nada. O aviso fica porque
+-- um app futuro pode se comportar diferente — e porque a regra so' vale se
+-- existir ANTES da janela abrir; aplicada depois, nao acontece nada.
+
 -- ═══════════════════════════════════════════════════════ atalhos
 local mod = "SUPER"
 
@@ -163,21 +319,63 @@ hl.bind(mod .. " + Q",          hl.dsp.window.close())
 hl.bind(mod .. " + E",          hl.dsp.exec_cmd(files))
 hl.bind(mod .. " + R",          hl.dsp.exec_cmd(launcher))
 hl.bind(mod .. " + F",          hl.dsp.window.fullscreen())
--- Super+Espaco abre o lancador. E' a tecla que Spotlight, krunner e o menu
--- do Windows usam; insistir na convencao de tiling puro (Super+R) so' serve
--- para quem ja conhece Hyprland. Super+R continua funcionando.
-hl.bind(mod .. " + Space",         hl.dsp.exec_cmd("qs ipc call apps toggle"))
+-- Super+Espaco abre a GRADE de aplicativos (nwg-drawer): tela cheia, com
+-- icones, categorias e busca. E' a tecla que Spotlight, krunner e o menu do
+-- Windows usam.
+--
+-- Super+R continua abrindo o fuzzel, que e' outra coisa: uma linha de texto
+-- para quem JA sabe o nome do que quer. Um nao substitui o outro.
+hl.bind(mod .. " + Space",         hl.dsp.exec_cmd("nwg-drawer"))
 hl.bind(mod .. " + SHIFT + Space", hl.dsp.window.float({ action = "toggle" }))
 
--- Alt+Tab: trocar de janela como em qualquer sistema, sem saber workspace.
-hl.bind("ALT + Tab",         hl.dsp.window.cycle_next())
-hl.bind("ALT + SHIFT + Tab", hl.dsp.window.cycle_next({ reverse = true }))
+-- ═══════════════════════════════════════════════════════ Alt+Tab com painel
+-- O `cyclenext` do Hyprland troca o foco e mais nada: voce aperta as cegas e
+-- descobre onde parou depois. O shell/Switcher.qml desenha o painel que o
+-- Windows e o macOS desenham — o que esta aberto, o que voce pega se soltar
+-- agora, e em que ordem. A ordem e' a de USO RECENTE (`focusHistoryID`), entao
+-- um Alt+Tab sozinho alterna entre as duas ultimas janelas, como a mao espera.
+--
+-- ── POR QUE hl.dsp.global E NAO exec_cmd ─────────────────────────────────────
+-- `hl.dsp.global` fala com o shell pelo protocolo hyprland-global-shortcuts: a
+-- tecla vai do compositor DIRETO para o processo do Quickshell, sem subir
+-- processo nenhum. Um `qs ipc call` a cada toque no Tab pagaria a partida de um
+-- binario por tecla — atraso visivel justamente no atalho que precisa ser
+-- instantaneo.
+--
+-- A string e' `appid:nome`, e os quatro nomes sao registrados pelo Switcher.
+-- Se um dia parar de responder, confira com `hyprctl globalshortcuts`.
+--
+-- ── A CONFIRMACAO E' A SOLTURA DO ALT ────────────────────────────────────────
+-- `release = true` na propria tecla Alt_L: segura Alt, bate Tab quantas vezes
+-- quiser, solta para escolher. `non_consuming` para que a soltura continue
+-- chegando aos aplicativos — senao algum deles ficaria achando que o Alt
+-- continua pressionado.
+--
+-- DEPENDE DO SHELL: com o Quickshell parado o Alt+Tab nao faz nada, porque o
+-- despachante global cai no vazio. O Super+setas continua funcionando.
+hl.bind("ALT + Tab",         hl.dsp.global("quickshell:switchNext"))
+hl.bind("ALT + SHIFT + Tab", hl.dsp.global("quickshell:switchPrev"))
+hl.bind("ALT + Escape",      hl.dsp.global("quickshell:switchCancel"))
+-- Nao ha bind para confirmar: quem confirma e' o proprio Switcher, um pouco
+-- depois de voce SOLTAR O TAB. A tentativa de usar a soltura do Alt foi medida
+-- e descartada — o porque esta escrito no shell/Switcher.qml, junto dos
+-- numeros.
 
--- Super+S organiza TODAS as janelas desta area em grade (entra em tiling).
--- Super+Shift+S devolve todas ao modo solto.
+-- Organiza TODAS as janelas desta area em grade (entra em tiling), ou devolve
+-- todas ao modo solto. O par mora na letra G, de "grade": Super+Shift+S saiu
+-- daqui para ser o print, que e' a tecla que o Windows e o Spectacle usam e
+-- que a mao ja conhece. Super+S fica como apelido de Super+G, para nao quebrar
+-- o que ja estava decorado.
+hl.bind(mod .. " + G",         hl.dsp.exec_cmd(home .. "/.rice/bin/rice-tile grid"))
+hl.bind(mod .. " + SHIFT + G", hl.dsp.exec_cmd(home .. "/.rice/bin/rice-tile float"))
 hl.bind(mod .. " + S",         hl.dsp.exec_cmd(home .. "/.rice/bin/rice-tile grid"))
-hl.bind(mod .. " + SHIFT + S", hl.dsp.exec_cmd(home .. "/.rice/bin/rice-tile float"))
-hl.bind(mod .. " + P",          hl.dsp.window.pseudo())
+
+-- Print: recorta um pedaco e abre o editor de anotacao. Nao existe caminho
+-- pelo Spectacle aqui — as duas sessoes dividem o mesmo D-Bus de usuario, o
+-- pedido cai na instancia que ja vive no Plasma e a janela abre LA'. Este e' o
+-- caminho nativo, e o unico que funciona nesta sessao.
+hl.bind(mod .. " + SHIFT + S", hl.dsp.exec_cmd('grim -g "$(slurp)" - | swappy -f -'),
+        { description = "recortar um pedaco da tela" })
 hl.bind(mod .. " + L",          hl.dsp.exec_cmd("hyprlock"))
 hl.bind(mod .. " + SHIFT + Q",  hl.dsp.exit())
 
@@ -206,6 +404,13 @@ hl.bind(mod .. " + comma", hl.dsp.exec_cmd("qs ipc call settings toggle"),
 -- "proximo tema", e trocar quebraria a unica tecla ja exercitada.
 hl.bind(mod .. " + P", hl.dsp.exec_cmd("ghostty -e sh -c 'tese pendencias; read'"),
         { description = "pendencias da tese" })
+
+-- Torneio de IAs: escolher a decisao, o juri, e depois colar e recolher.
+-- Super+D de "deliberacao". T, P e C ja estao tomados (tema, pendencias,
+-- clipboard) e nenhuma tecla de funcao entra em atalho nenhum deste ambiente,
+-- porque a tecla Fn deste teclado esta quebrada.
+hl.bind(mod .. " + D", hl.dsp.exec_cmd("qs ipc call torneio abrir"),
+        { description = "torneio de IAs" })
 
 -- ambiente autoral
 hl.bind(mod .. " + T",          hl.dsp.exec_cmd(home .. "/.rice/bin/rice next"))
@@ -262,6 +467,9 @@ hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 hl.bind("Print",         hl.dsp.exec_cmd('grim -g "$(slurp)" - | swappy -f -'))
 hl.bind("SHIFT + Print", hl.dsp.exec_cmd("grim - | wl-copy"))
 hl.bind(mod .. " + Print", hl.dsp.exec_cmd('grim -g "$(slurp)" - | wl-copy'))
+-- Salva em arquivo e poe o CAMINHO no clipboard: e' assim que se aponta
+-- uma tela para o Claude Code, que le imagem por caminho, nao por bitmap.
+hl.bind(mod .. " + SHIFT + Print", hl.dsp.exec_cmd("rice-print"))
 
 -- midia (funciona com o fone Bluetooth via MPRIS)
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
@@ -320,6 +528,32 @@ hl.window_rule({
     suppress_event = "maximize",
 })
 
+-- ═══════════════════════════════════════════════════════ foco e empilhamento
+-- No Hyprland, dar foco a uma janela NAO a traz para frente. Num ambiente de
+-- tiling isso nunca aparece, porque as janelas nao se cobrem; aqui, onde tudo
+-- abre flutuante e centralizado no mesmo lugar, aparece o tempo todo.
+--
+-- MEDIDO em 24/08/2026, com duas janelas sobrepostas e captura de tela: depois
+-- de `hl.dsp.focus` na janela de tras, os semaforos dela acendem — ela tem o
+-- teclado — e a janela da frente CONTINUA desenhada por cima. Voce digita as
+-- cegas, numa janela que nao esta vendo.
+--
+-- Era isto que quebrava, ao mesmo tempo, o Alt+Tab, o clique no dock, o clique
+-- na barra de janelas e o clique na propria janela: todos apenas mudavam o
+-- foco, e nenhum deles mexia na ordem de empilhamento.
+--
+-- Nao existe opcao de configuracao para "elevar ao focar": as 353 chaves de
+-- `hyprctl descriptions` foram varridas. O conserto e' este gancho — sempre
+-- que o foco muda de janela, a nova dona do teclado vem para frente. Um lugar
+-- so', valendo para TODO caminho de foco, inclusive os que ainda nao existem.
+--
+-- So' e' confortavel junto com `follow_mouse = 2`: com o padrao 1, passar a
+-- seta por cima ja' mudaria o foco, e as janelas se reempilhariam sozinhas a
+-- cada movimento do mouse.
+hl.on("window.active", function()
+    hl.dispatch(hl.dsp.window.bring_to_top())
+end)
+
 hl.window_rule({
     name  = "fix-xwayland-drags",
     match = { class = "^$", title = "^$", xwayland = true, float = true,
@@ -369,7 +603,34 @@ hl.layer_rule({ name = "blur-launcher",  match = { namespace = "^launcher$" },  
 hl.layer_rule({ name = "blur-notif",     match = { namespace = "^notifications$" }, blur = true, ignore_alpha = 0.3 })
 hl.layer_rule({ name = "blur-quickshell",match = { namespace = "^quickshell.*$" },  blur = true, ignore_alpha = 0.3 })
 
+-- O dock e o lancador sao GTK, nao Quickshell — precisam da propria regra. Sem
+-- ela o `background: rgba(...)` do CSS deles vira transparencia crua: da' para
+-- ler o que esta atras. O vidro que o templates/dock.tmpl descreve so' existe
+-- a partir daqui.
+hl.layer_rule({ name = "blur-dock",   match = { namespace = "^nwg-dock$" },   blur = true, ignore_alpha = 0.3 })
+hl.layer_rule({ name = "blur-drawer", match = { namespace = "^nwg-drawer$" }, blur = true, ignore_alpha = 0.3 })
+
 -- ═══════════════════════════════════════════════════════ inicializacao
+--
+-- ── POR QUE NAO EXISTE graphical-session.target AQUI ─────────────────────────
+-- A receita comum de Hyprland manda criar um `hyprland-session.target` com
+-- BindsTo=graphical-session.target e liga-lo na subida. Aqui isso foi
+-- deliberadamente NAO feito, por duas razoes medidas em 24/08/2026:
+--
+--  1. Nao serve para nada nesta maquina. O unico servico proprio, o
+--     jarvis.service, e' WantedBy=default.target e so' usa graphical-session
+--     como ordenacao (After=). Tudo o mais que dependeria dele — gvfs, at-spi,
+--     os portais — e' ativado por D-Bus sob demanda.
+--  2. Faria mal no modo de duas sessoes. Com BindsTo, PARAR o nosso target
+--     para o graphical-session.target inteiro — e, com o Plasma vivo ao mesmo
+--     tempo, isso derrubaria os servicos DELE junto.
+--
+-- O que realmente importava, propagar o ambiente para o D-Bus, o proprio
+-- Hyprland ja faz: ha um `systemctl --user import-environment` seguido de
+-- `dbus-update-activation-environment --systemd` dentro do binario (conferido
+-- nas strings de /usr/bin/Hyprland). E' por isso que os portais e o
+-- xdg-desktop-portal-hyprland encontram WAYLAND_DISPLAY e a assinatura da
+-- instancia sem ninguem preparar nada.
 hl.on("hyprland.start", function()
     hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
     hl.exec_cmd("wl-paste --type text  --watch cliphist store")
@@ -404,6 +665,12 @@ hl.on("hyprland.start", function()
     -- -d  aparece ao encostar o mouse na base da tela, some depois
     -- -c  o botao de menu abre NOSSO menu de aplicativos, ja tematizado
     hl.exec_cmd(home .. "/.rice/bin/rice-dock")
+
+    -- LANCADOR (nwg-drawer, do repo oficial).
+    --
+    -- Residente: a primeira indexacao dos .desktop acontece agora, na
+    -- inicializacao, e nao na primeira vez que ele aperta Super+Espaco.
+    hl.exec_cmd(home .. "/.rice/bin/rice-drawer")
 
     hl.exec_cmd("ghostty")
 end)

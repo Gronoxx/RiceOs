@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Recolhe a janela em foco — o botao amarelo da barra de titulo.
+#
+# O Hyprland nao tem minimizar. O equivalente e' mandar a janela para um
+# workspace especial: ela sai da tela e continua listada no dock, com o ponto
+# de "aberta" embaixo do icone.
+#
+# ── UMA GAVETA POR JANELA ────────────────────────────────────────────────────
+# A primeira versao mandava todas para `special:minimized`, uma gaveta so'. Isso
+# quebra de um jeito que nao e' obvio: gaveta abre e fecha INTEIRA. Com Zen e
+# Ghostty recolhidos, focar so' o Zen fazia os DOIS reaparecerem — foi o
+# "minimizo um e outro minimiza junto".
+#
+# Agora cada janela vai para `special:min-<sufixo do endereco>`. Endereco e'
+# unico por janela, entao duas instancias do mesmo aplicativo tambem ganham
+# gavetas separadas.
+#
+# ── POR QUE ESCONDER A MAO ───────────────────────────────────────────────────
+# Ao ganhar uma janela, o workspace especial se ABRE sozinho, sobreposto ao
+# atual — a janela mudaria de workspace e continuaria na tela. `silent = true`
+# impede o foco de seguir, mas nao a exibicao. Nao existe dispatcher "esconder
+# especial", so' `togglespecialworkspace`; chama-lo as cegas revelaria a gaveta
+# se ela ja estivesse oculta. Dai a conferencia de estado antes.
+
+set -u
+REGISTRO="${XDG_CACHE_HOME:-$HOME/.cache}/rice-minimizadas"
+
+ativa=$(hyprctl activewindow -j 2>/dev/null)
+[ -z "$ativa" ] && exit 0
+
+leia() {
+    printf '%s' "$ativa" | python3 -c "
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    raise SystemExit
+print(d.get('$1', ''))
+" 2>/dev/null
+}
+
+endereco=$(leia address)
+[ -z "$endereco" ] && exit 0
+
+origem=$(printf '%s' "$ativa" | python3 -c '
+import json, sys
+try: print(json.load(sys.stdin)["workspace"]["name"])
+except Exception: pass
+' 2>/dev/null)
+
+# Ja esta recolhida (ou na gaveta de rascunho do Super+crase): nao mexe.
+case "$origem" in special:*) exit 0 ;; esac
+[ -z "$origem" ] && origem=1
+
+gaveta="min-${endereco: -6}"
+
+# Registro de volta: endereco<TAB>workspace de origem. Sem isto, restaurar so'
+# saberia revelar a gaveta, nao devolver a janela para onde ela estava.
+mkdir -p "$(dirname "$REGISTRO")"
+touch "$REGISTRO"
+grep -v "^${endereco}	" "$REGISTRO" > "$REGISTRO.tmp" 2>/dev/null || true
+printf '%s\t%s\t%s\n' "$endereco" "$origem" "$gaveta" >> "$REGISTRO.tmp"
+mv "$REGISTRO.tmp" "$REGISTRO"
+
+hyprctl dispatch "hl.dsp.window.move({ workspace = [[special:$gaveta]], silent = true })" >/dev/null
+
+# Aspas longas de Lua ([[...]]) e nao aspas duplas: a acao ja chega dentro de
+# aspas do shell, e aninhar mais um nivel e' como se perde comando em silencio.
+
+visivel=$(hyprctl monitors -j 2>/dev/null | python3 -c '
+import json, sys
+try:
+    for m in json.load(sys.stdin):
+        sw = m.get("specialWorkspace") or {}
+        if sw.get("name"):
+            print(sw["name"]); break
+except Exception:
+    pass
+')
+
+if [ "$visivel" = "special:$gaveta" ]; then
+    hyprctl dispatch "hl.dsp.workspace.toggle_special([[$gaveta]])" >/dev/null
+fi

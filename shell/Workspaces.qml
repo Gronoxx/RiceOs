@@ -13,8 +13,25 @@ RowLayout {
     id: root
     spacing: 5
 
+    // Workspaces ESPECIAIS ficam de fora.
+    //
+    // Um especial nao e' um lugar para onde se navega: e' gaveta. O
+    // `special:minimized`, criado pelo botao de recolher, aparecia aqui como
+    // mais um ponto — e clicar nele revelava tudo o que estava recolhido, o
+    // que nao e' o que um ponto de workspace promete. No Hyprland os
+    // especiais tem id NEGATIVO, que e' o teste mais barato.
+    readonly property var normais: {
+        const out = [];
+        if (!Hyprland.workspaces) return out;
+        for (const w of Hyprland.workspaces.values) {
+            if (w.id < 0) continue;
+            out.push(w);
+        }
+        return out;
+    }
+
     Repeater {
-        model: Hyprland.workspaces
+        model: root.normais
 
         delegate: Rectangle {
             id: ws

@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Maximiza a janela em foco — o botao verde da barra de titulo.
+#
+# ── POR QUE NAO USA O MODO TELA CHEIA DO HYPRLAND ────────────────────────────
+# A versao anterior chamava `hl.dsp.window.fullscreen({ mode = 1 })`, que poe a
+# janela no estado de tela cheia interno do compositor. Isso causa um bug que
+# custa caro para diagnosticar, porque o sintoma nao parece de foco:
+#
+#   MEDIDO em 24/08/2026. Zen maximizado ao fundo, Ghostty flutuando POR CIMA e
+#   claramente visivel. Com follow_mouse=1 e o cursor cravado no meio do
+#   Ghostty, o foco FICOU NO ZEN. O compositor desenha na ordem de
+#   empilhamento, mas escolhe quem recebe o input pela janela em tela cheia.
+#
+#   Do lado de quem usa: a janela esta' literalmente na sua frente, voce clica,
+#   e nao consegue digitar, arrastar nem focar. Nada acontece.
+#
+# Num ambiente onde tudo abre flutuante e as janelas se cobrem, "maximizar" nao
+# pode significar "entrar em tela cheia". Aqui ele significa o que significa no
+# Plasma e no macOS: a janela continua FLUTUANTE e passa a ocupar a area util.
+#
+# O Super+F continua fazendo tela cheia de verdade — para video e jogo, onde
+# ter outra janela por cima nao e' o que voce quer mesmo.
+
+set -u
+REGISTRO="${XDG_CACHE_HOME:-$HOME/.cache}/rice-maximizadas"
+
+ativa=$(hyprctl activewindow -j 2>/dev/null)
+[ -z "$ativa" ] && exit 0
+
+leia() { printf '%s' "$ativa" | python3 -c "
+import json, sys
+try: d = json.load(sys.stdin)
+except Exception: raise SystemExit
+v = d.get('$1')
+print(v if not isinstance(v, list) else ' '.join(str(x) for x in v))
+" 2>/dev/null; }
+
+endereco=$(leia address)
+[ -z "$endereco" ] && exit 0
+flutuante=$(leia floating)
+telacheia=$(leia fullscreen)
+read -r px py <<<"$(leia at)"
+read -r pw ph <<<"$(leia size)"
+
+alvo="[[address:$endereco]]"
+
+# ── sair da tela cheia, se a janela estiver nela ─────────────────────────────
+# O campo `fullscreen` do JSON e o `mode` do dispatcher NAO usam a mesma
+# numeracao: no JSON, 1 e' maximizado e 2 e' tela cheia; no dispatcher, 1 e'
+# maximizado e 0 e' tela cheia. Chamar o modo em que a janela ja' esta' a tira
+# de la'.
+if [ "${telacheia:-0}" != "0" ]; then
+    modo=1
+    [ "$telacheia" = "2" ] && modo=0
+    hyprctl dispatch "hl.dsp.window.fullscreen({ mode = $modo })" >/dev/null
+    sleep 0.15
+fi
+
+# Maximizar so' faz sentido em janela solta; se estiver na grade, solta antes.
+if [ "$flutuante" != "True" ]; then
+    hyprctl dispatch "hl.dsp.window.float({ window = $alvo, action = [[on]] })" >/dev/null
+    sleep 0.15
+fi
+
+# ── ja' estava maximizada? entao restaura ────────────────────────────────────
+if [ -f "$REGISTRO" ] && grep -q "^${endereco}	" "$REGISTRO" 2>/dev/null; then
+    linha=$(grep "^${endereco}	" "$REGISTRO" | tail -1)
+    ox=$(printf '%s' "$linha" | cut -f2); oy=$(printf '%s' "$linha" | cut -f3)
+    ow=$(printf '%s' "$linha" | cut -f4); oh=$(printf '%s' "$linha" | cut -f5)
+    hyprctl dispatch "hl.dsp.window.resize({ window = $alvo, x = $ow, y = $oh, exact = true })" >/dev/null
+    hyprctl dispatch "hl.dsp.window.move({ window = $alvo, x = $ox, y = $oy, exact = true })" >/dev/null
+    grep -v "^${endereco}	" "$REGISTRO" > "$REGISTRO.tmp" 2>/dev/null
+    mv "$REGISTRO.tmp" "$REGISTRO"
+    exit 0
+fi
+
+# ── area util ────────────────────────────────────────────────────────────────
+# `reserved` cobre a barra de cima, que declara zona exclusiva. O dock NAO
+# declara — ele flutua sobre as janelas — entao uma janela maximizada passaria
+# por baixo dele. Por isso o limite de baixo vem da geometria REAL da camada do
+# dock, lida agora; se o dock nao estiver rodando, cai na altura do monitor.
+geo=$(hyprctl monitors -j 2>/dev/null | python3 -c '
+import json, sys
+m = json.load(sys.stdin)[0]
+esq, cima, dir_, baixo = (m.get("reserved") or [0, 0, 0, 0])
+print(m["x"], m["y"], m["width"], m["height"], esq, cima, dir_, baixo)
+')
+read -r mx my mw mh r_esq r_cima r_dir r_baixo <<<"$geo"
+
+limite_baixo=$(hyprctl layers -j 2>/dev/null | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+for mon, v in d.items():
+    for lays in v.get("levels", {}).values():
+        for l in lays:
+            if l.get("namespace") == "nwg-dock":
+                print(l.get("y")); raise SystemExit
+')
+
+GAP=12
+x=$(( mx + r_esq + GAP ))
+y=$(( my + r_cima + GAP ))
+w=$(( mw - r_esq - r_dir - GAP * 2 ))
+if [ -n "${limite_baixo:-}" ]; then
+    h=$(( limite_baixo - y - GAP ))
+else
+    h=$(( mh - r_cima - r_baixo - GAP * 2 ))
+fi
+
+printf '%s\t%s\t%s\t%s\t%s\n' "$endereco" "$px" "$py" "$pw" "$ph" >> "$REGISTRO"
+
+hyprctl dispatch "hl.dsp.window.resize({ window = $alvo, x = $w, y = $h, exact = true })" >/dev/null
+hyprctl dispatch "hl.dsp.window.move({ window = $alvo, x = $x, y = $y, exact = true })" >/dev/null
