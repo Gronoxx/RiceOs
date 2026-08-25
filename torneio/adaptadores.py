@@ -48,7 +48,13 @@ def _carregar_segredos() -> None:
 
 _carregar_segredos()
 JURADOS = BASE / "jurados.toml"
-VAULT = Path.home() / "vault"
+# ── ONDE FICA O VAULT ────────────────────────────────────────────────────────
+# Vem do ambiente, com `~/vault` como padrao.
+#
+# Antes esta linha trazia um caminho fixo de uma maquina especifica. Caminho
+# pessoal dentro do codigo e' defeito por dois motivos: quebra para qualquer
+# outra pessoa que rode isto, e publica a arvore de diretorios de quem escreveu.
+VAULT = Path(os.environ.get("TORNEIO_VAULT", Path.home() / "vault"))
 
 class _PorThread(MutableMapping):
     """Dicionario cujo conteudo e' privado de cada thread.

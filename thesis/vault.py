@@ -15,9 +15,16 @@ import re
 import subprocess
 from dataclasses import dataclass, field
 from datetime import date, datetime
+import os
 from pathlib import Path
 
-VAULT = Path.home() / "vault"
+# ── ONDE FICA O VAULT ────────────────────────────────────────────────────────
+# Vem do ambiente, com `~/vault` como padrao.
+#
+# Antes esta linha trazia um caminho fixo de uma maquina especifica. Caminho
+# pessoal dentro do codigo e' defeito por dois motivos: quebra para qualquer
+# outra pessoa que rode isto, e publica a arvore de diretorios de quem escreveu.
+VAULT = Path(os.environ.get("TORNEIO_VAULT", Path.home() / "vault"))
 
 OPEN_MARK = "⬜"
 DONE_MARK = "✅"
