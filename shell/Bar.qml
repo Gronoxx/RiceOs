@@ -141,6 +141,17 @@ PanelWindow {
                     ThemeIndicator {}
                     Clock {}
                 }
+
+                // Energia por último, na ponta. É onde todo desktop põe o
+                // controle de sessão, e é a primeira coisa que a mão procura
+                // quando quer desligar. Cápsula própria de propósito: é o único
+                // controle destrutivo da barra e não deve encostar no relógio.
+                Capsule {
+                    Layout.alignment: Qt.AlignVCenter
+                    interactive: true
+                    hpad: 9
+                    PowerButton {}
+                }
             }
         }
     }
