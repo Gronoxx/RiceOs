@@ -125,6 +125,17 @@ Como não achei a causa, o documento passou a ilustrar a troca de cor com
 descobrir qual arquivo o `KIconLoader` escolhe de fato — o `folder.svg` de
 `places/scalable` não é o que aparece na tela.
 
+### `docs/rice-vista.html` mostra um lançador que não existe mais
+A captura do menu de aplicativos traz o campo "digite para filtrar, ou clique
+num ícone" e o contador "56 apps". Hoje `Super+Espaço` abre o `nwg-drawer`
+(`hyprland.lua:328`), cujo campo diz "Type to search" e que mostra fileira de
+categorias. Medido em 26/08/2026: `-lang pt` não muda esse texto, então a frase
+antiga não vinha dele. A imagem documenta uma versão anterior.
+
+Não refiz: substituir por uma captura atual exigiria reescrever a legenda, que
+descreve a célula alta e a fonte do campo daquela versão. Quem for mexer decide
+entre atualizar imagem e legenda juntas ou remover a figura.
+
 ### ThemePicker duplica se houver um segundo monitor
 `Bar` é instanciado por tela (`Variants` sobre `Quickshell.screens`), e o
 `ThemePicker` mora dentro dele — com duas telas, dois `IpcHandler` com o mesmo
