@@ -1,3 +1,10 @@
+# 30 ms (o padrao) nao sobrevive ao primeiro prompt depois de um boot: o cache
+# de pagina esta' frio e o disco ainda esta' subindo o resto do sistema, entao a
+# varredura estoura e o starship imprime dois WARN. Medido em 26/08/2026: com
+# cache quente este mesmo diretorio varre em 2 ms, ou seja, o limite so' aperta
+# no boot. 200 ms cobre isso sem deixar o prompt travar de forma perceptivel.
+scan_timeout = 200
+
 "$schema" = 'https://starship.rs/config-schema.json'
 
 # Prompt de duas linhas com moldura em canto.

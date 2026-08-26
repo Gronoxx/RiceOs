@@ -107,6 +107,24 @@ O item grande que nunca começou.
 
 ## Dívidas técnicas conhecidas
 
+### `gojo` produz pasta vermelha em vez de azul
+Descoberto em 26/08/2026 ao refazer as capturas do `docs/rice-vista.html`.
+`rice set gojo` grava `[Icons] Theme=Colloid-Dark` no `kdeglobals`, e o
+`folder.svg` desse tema é azul `#60c0f0`. O Dolphin renderiza `#AA3840`,
+vermelho escuro.
+
+Não é o rice errando o nome, e não é cache. Medido: forçar `Colloid-Green-Dark`
+no mesmo caminho dá verde, `Colloid-Red-Dark` dá `#F44336` como manda o SVG, e
+`Colloid-Teal-Dark` dá teal. Só `Colloid-Dark`, a variante base sem sufixo de
+cor, sai fora do seu próprio arquivo. O pacote está íntegro (`pacman -Qkk`, 0
+arquivo alterado) e não há tema de mesmo nome em `~/.icons` sombreando o do
+sistema.
+
+Como não achei a causa, o documento passou a ilustrar a troca de cor com
+`killua` (`Colloid-Teal-Dark`), que rende fiel. Quem for investigar começa por
+descobrir qual arquivo o `KIconLoader` escolhe de fato — o `folder.svg` de
+`places/scalable` não é o que aparece na tela.
+
 ### ThemePicker duplica se houver um segundo monitor
 `Bar` é instanciado por tela (`Variants` sobre `Quickshell.screens`), e o
 `ThemePicker` mora dentro dele — com duas telas, dois `IpcHandler` com o mesmo
