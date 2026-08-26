@@ -22,7 +22,7 @@ Configuration flows in one direction, through three stages that never write back
 glass opacity, the shader parameters and the artwork reference. There are six
 themes. Nothing else in the repository stores a color.
 
-**Template layer.** Fourteen templates, one per consuming program. The first line
+**Template layer.** Thirteen templates, one per consuming program. The first line
 of each template declares its own destination, so adding a program means adding a
 file and nothing else:
 
@@ -85,8 +85,8 @@ regenerated and no shell restarted.
 
 ## The desktop shell
 
-The panel, the launcher, the notifications, the window switcher, the lock screen
-overlay and the animated wallpaper are one **Quickshell** program: 40 QML files
+The panel, the launcher, the notifications, the window switcher, the power menu,
+the lock screen overlay and the animated wallpaper are one **Quickshell** program: 41 QML files
 sharing a single theme object, so a theme change moves the whole environment on
 the same curve and duration.
 
@@ -144,7 +144,7 @@ text where it should not.
 | `themes/` | source of truth: palette, glass, shader parameters, artwork |
 | `templates/` | one template per consuming program, destination on the first line |
 | `hooks/` | executables run after applying a theme |
-| `bin/` | the engine and 21 companion commands |
+| `bin/` | the engine and 20 companion commands |
 | `shell/` | Quickshell configuration: wallpaper, panel, launcher, switcher |
 | `torneio/` | multi model deliberation over thesis decisions |
 | `thesis/` | vault reporting commands |

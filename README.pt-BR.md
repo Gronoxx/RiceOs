@@ -103,8 +103,8 @@ Claude Code nao mudam de comportamento. O `fish` e' lancado pelo Ghostty via
 - [x] Fase 1: terminal (Ghostty, fish, starship, ferramentas)
 - [x] Fase 2: Hyprland (config Lua, valida com 0 erros)
 - [x] Fase 3: Quickshell: barra, notificacoes, paineis de audio e bluetooth
-- [x] Fase 4: motor de temas (10 consumidores, gatilhos por horario e rotacao)
-- [x] Fase 5: shader wallpaper reativo (10 shaders)
+- [x] Fase 4: motor de temas (13 consumidores, gatilhos por horario e rotacao)
+- [x] Fase 5: shader wallpaper reativo (6 shaders, um por tema)
 - [x] Fase 6: Jarvis (texto + push-to-talk, supervisor de seguranca)
 - [x] Fase 7: Zen Browser (falta rodar `rice-setup-zen` apos o 1o uso)
 - [ ] Fase 8: SSD / Windows (sessao dedicada, com backup)
@@ -121,6 +121,7 @@ Claude Code nao mudam de comportamento. O `fish` e' lancado pelo Ghostty via
 | `Super`+`A` | Jarvis por texto |
 | `Super`+`V` (segurar) | Jarvis por voz |
 | `Super`+`Q` | fecha janela · `Super`+`Shift`+`Q` sai |
+| `Super`+`X` | menu de energia · tambem no botao da ponta direita da barra |
 | `Super`+`G` / `Shift`+`G` | organizar em grade / soltar todas |
 | `Super`+`1`..`0` | workspaces |
 | `Super`+`C` | historico de area de transferencia |
@@ -138,8 +139,12 @@ templates que veste o terminal e a barra:
 | **nwg-drawer** | grade de aplicativos em tela cheia, com busca | `templates/drawer.tmpl` |
 | **hyprbars** | barra de titulo com os tres botoes, em toda janela | `hypr/hyprland.lua` |
 
-O dock vive na camada `bottom`: fica na area de trabalho e qualquer janela
-passa por cima dele, um navegador em tela cheia o cobre de verdade.
+O dock vive na camada `top`, acima das janelas. Era `bottom` ate' 25/08/2026,
+com a ideia de que ele mora NA area de trabalho. So' que ai' bastava maximizar
+uma janela para ele sumir inteiro, e sem ele nao ha' como abrir aplicativo pelo
+mouse. O preco de `top` e' a faixa de 65px na base cobrir o rodape de uma janela
+maximizada a mao. Pelo botao verde isso nao acontece, porque o `rice-maximize`
+para antes do dock.
 
 Fixar e soltar aplicativo e' botao direito, no dock ou na grade. Os dois
 arquivos ficam em `~/.cache/` e guardam **nomes de arquivo** `.desktop`
