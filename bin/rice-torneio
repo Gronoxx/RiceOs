@@ -197,6 +197,25 @@ def mapa_janelas(pasta: Path) -> dict:
         return {}
 
 
+def registrar(pasta: Path, **campos) -> None:
+    """Anota o que o lado do DESKTOP fez nesta pasta.
+
+    O `log.jsonl` e' do torneio: quem respondeu, quanto custou, o que abortou.
+    Este aqui e' do compositor e do clipboard — quais janelas casaram com quais
+    jurados, por onde o prompt saiu, como o dono de uma resposta foi decidido.
+    Separado porque sao dois processos diferentes escrevendo, e porque e' o
+    unico jeito de o ensaio relatar o que MEDIU em vez do que supoe.
+
+    Nunca pode derrubar quem chamou: diagnostico e' cortesia.
+    """
+    try:
+        with (pasta / "desktop.jsonl").open("a") as fh:
+            fh.write(json.dumps({"quando": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                                 **campos}, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
 # ── estado (o que o widget le') ──────────────────────────────────────────────
 
 def _catalogo() -> list[dict]:
@@ -254,7 +273,10 @@ def cmd_estado(_args) -> int:
         # Fase terminal: o widget precisa saber que pode abrir outra decisao
         # sem que este torneio, ja' concluido, continue ocupando o painel.
         "concluido": est.get("fase") in ("FINAL", "AGUARDANDO_APROVACAO",
-                                         "ABORTADO"),
+                                         "ABORTADO", "ENSAIO_CONCLUIDO"),
+        # O widget precisa saber que o painel esta' mostrando um ensaio, e nao
+        # uma decisao: mesmo desenho, significado inteiramente diferente.
+        "ensaio": est.get("ensaio", False),
         "motivo_aborto": est.get("motivo_aborto", ""),
         "auditoria": est.get("auditoria", {}),
         "aguardando": [{
@@ -275,6 +297,18 @@ def cmd_estado(_args) -> int:
 
 def _clientes() -> dict:
     return {c["address"]: c for c in (hypr_json("clients") or [])}
+
+
+def focar(addr: str) -> bool:
+    """Foca uma janela e CONFIRMA que ela ficou focada.
+
+    Confirmar importa porque o foco erra em silencio: com endereco obsoleto,
+    `hl.dsp.focus` escreve `warning: hl.focus: window not found` na saida e o
+    dispatch ainda assim sai com sucesso. Quem chama fica achando que o foco
+    foi — e age sobre a janela errada.
+    """
+    despachar(f"hl.dsp.focus({{ window = [[address:{addr}]] }})")
+    return (hypr_json("activewindow") or {}).get("address", "") == addr
 
 
 def cmd_janelas(args) -> int:
@@ -352,6 +386,9 @@ def cmd_janelas(args) -> int:
         print(f"  {nome:<14} {j['url']}")
 
     (pasta / "janelas.json").write_text(json.dumps(mapa, indent=2))
+    registrar(pasta, evento="janelas", casaram=sorted(mapa),
+              faltaram=sorted(n for n, _ in alvos if n not in mapa),
+              navegador=NAVEGADOR)
     # Abrir as abas implica vigia-las: o de clipboard, para arquivar o que voce
     # copiar, e o de tela, para avisar quando cada uma terminar.
     garantir_vigias(tela=True)
@@ -363,11 +400,28 @@ def cmd_fechar(_args) -> int:
     pasta = torneio_ativo()
     if pasta is None:
         return 0
+    pulou = []
     for nome, addr in mapa_janelas(pasta).items():
-        despachar(f"hl.dsp.focus({{ window = [[address:{addr}]] }})")
-        # `close` ignora o seletor de janela: foca antes de fechar.
-        despachar("hl.dsp.window.close()")
+        # Duas defesas para o mesmo erro, porque ele e' caro e silencioso.
+        #
+        # A primeira e' o seletor. O comentario que estava aqui dizia que
+        # `close` o ignora, e isso era heranca da sintaxe classica, que a config
+        # em Lua rejeitou inteira: `hl.dsp.window.close({ window = ... })` e'
+        # aceito. A segunda e' confirmar o foco antes, para o caso de o seletor
+        # ser ignorado por uma versao futura.
+        #
+        # Sem nenhuma das duas, um endereco obsoleto no mapa — janela ja'
+        # fechada a mao, mapa de ontem — faz o `close` acertar a janela que
+        # estiver na frente. Custou uma janela do Zen sem relacao nenhuma com o
+        # torneio, em 27/08/2026, para isto virar codigo.
+        if not focar(addr):
+            pulou.append(nome)
+            continue
+        despachar(f"hl.dsp.window.close({{ window = [[address:{addr}]] }})")
     (pasta / "janelas.json").unlink(missing_ok=True)
+    if pulou:
+        print(f"nao fechei {', '.join(pulou)}: a janela nao respondeu ao foco "
+              f"(endereco obsoleto?). Feche a mao.", file=sys.stderr)
     return 0
 
 
@@ -394,11 +448,21 @@ def cmd_copiar(args) -> int:
         return 1
 
     janela = mapa_janelas(pasta).get(nome)
-    if janela:
-        despachar(f"hl.dsp.focus({{ window = [[address:{janela}]] }})")
+    focou = bool(janela) and focar(janela)
+    registrar(pasta, evento="copiar", jurado=nome, caracteres=len(texto),
+              focou=focou, rodada=alvo.get("rodada", ""))
     aviso = "" if alvo.get("aba_aberta") else " (aba nova — cole o briefing inteiro)"
-    avisar(f"Prompt de {nome} copiado",
-           f"{len(texto)} caracteres{aviso}. Cole e envie.")
+    if janela and not focou:
+        # O prompt esta' no clipboard e a janela do jurado NAO esta' na frente.
+        # Colar agora manda o briefing para onde quer que o foco esteja, e o
+        # vigia atribui a resposta seguinte ao jurado errado pelo mesmo motivo.
+        avisar(f"Prompt de {nome} copiado, mas sem foco",
+               f"{len(texto)} caracteres{aviso}. A aba dele nao respondeu — "
+               f"confira em qual janela voce esta' antes de colar.",
+               "critical", "erro")
+    else:
+        avisar(f"Prompt de {nome} copiado",
+               f"{len(texto)} caracteres{aviso}. Cole e envie.")
     return 0
 
 
@@ -455,9 +519,11 @@ def cmd_capturar(_args) -> int:
 
     dono = _de_quem_e_a_janela(pasta)
     esperados = {a["jurado"]: a for a in espera}
+    via = "janela"
     if dono not in esperados:
         if len(espera) == 1:
             dono = espera[0]["jurado"]      # sem ambiguidade: so' ha' um
+            via = "unico"
         else:
             avisar("Copiei, mas de quem?",
                    f"{len(texto)} caracteres com {len(espera)} jurados "
@@ -466,8 +532,32 @@ def cmd_capturar(_args) -> int:
             return 0
 
     alvo = Path(esperados[dono]["resposta"])
+    # Copia IDENTICA a que ja' esta' gravada: nao e' voce copiando de novo, e'
+    # o mesmo conteudo chegando duas vezes. Medido em 27/08/2026 nesta maquina:
+    # o `cliphist store`, que tambem vigia o clipboard, re-oferece o conteudo
+    # depois de arquiva-lo, e o `wl-paste --watch` dispara outra vez. Reescrever
+    # o mesmo texto e' inofensivo, mas suja o rastro e faz parecer sobrescrita
+    # o que e' eco.
+    if alvo.exists() and alvo.read_text() == texto:
+        return 0
+    # Vale a ULTIMA copia, e nao a primeira. Ha' uma janela de ~1s entre o
+    # arquivo aparecer e o adaptador consumi-lo, e dentro dela uma segunda
+    # copia sobrescreve a primeira. Ja' foi ao contrario, por um raciocinio que
+    # nao se sustentou: recusar a segunda protege quem copiou certo de primeira
+    # e prende quem copiou errado, sem lhe dizer como sair — enquanto "copiei
+    # errado, copio de novo" e' o reflexo de qualquer pessoa diante de um
+    # clipboard. O rastro fica no `desktop.jsonl` para quem for investigar.
+    sobrescreveu = alvo.exists() and bool(alvo.read_text().strip())
     alvo.parent.mkdir(parents=True, exist_ok=True)
     alvo.write_text(texto)
+
+    # COMO o dono foi resolvido, e nao so' qual: "janela" e' o caminho bom, em
+    # que o compositor respondeu quem estava focado; "unico" e' o desempate por
+    # nao haver outro candidato, que acerta por sorte quando ha' um pendente so'
+    # e nada prova sobre a associacao janela<->jurado.
+    registrar(pasta, evento="captura", jurado=dono, via=via,
+              rodada=esperados[dono].get("rodada", ""), caracteres=len(texto),
+              sobrescreveu=sobrescreveu)
 
     faltam = [a["jurado"] for a in espera if a["jurado"] != dono]
     if faltam:

@@ -8,6 +8,9 @@
     torneio estado [<ID>]
     torneio jurados            quem joga, por qual via, e se esta' utilizavel
     torneio testar [jurado]    manda uma pergunta real e ve se responde
+    torneio ensaio [--jurados a,b] [--so-checagem]
+                               exercita o caminho de navegador com um briefing
+                               publico — abas, clipboard, vigia. Nada da tese.
     torneio host <jurado> <url>  troca o endpoint de um jurado de API
     torneio noturno            so' jurados que respondem sem voce (hoje: Claude)
 
@@ -54,8 +57,12 @@ from __future__ import annotations
 import concurrent.futures as cf
 import hashlib
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
+import time
 import tomllib
 from pathlib import Path
 
@@ -617,6 +624,12 @@ def cmd_novo(args: list[str]) -> int:
     if not args:
         return erro("uso: torneio novo <ID> [--jurados a,b,c] [--rounds 1|2]")
     ident = args[0]
+    # A pasta do ensaio e' apagada e recriada a cada `torneio ensaio`. Se uma
+    # decisao de verdade pudesse morar nela, uma deliberacao inteira sumiria
+    # sem aviso na proxima vez que alguem quisesse testar o clipboard.
+    if ident == IDENT_ENSAIO:
+        return erro(f"`{IDENT_ENSAIO}` e' identificador reservado — "
+                    f"e' a pasta do `torneio ensaio`, apagada a cada execucao.")
 
     todos = adaptadores.carregar_jurados()
     nomes = [n for n, j in todos.items() if j.titular]
@@ -652,6 +665,271 @@ def cmd_novo(args: list[str]) -> int:
         T.registrar(e, "abortado", motivo=str(f))
         T.notificar("Torneio abortado", f"{ident}: {f}", "critical")
         return erro(f"ABORTADO: {f}\nestado preservado em {e.pasta}")
+
+
+# ── ensaio ───────────────────────────────────────────────────────────────────
+#
+# O caminho de navegador tem pecas moveis que o resto do sistema nao tem — o
+# compositor, o clipboard, a notificacao — e testa-las com uma decisao de
+# verdade custa caro: o briefing passa pelo Claude local, passa pelo auditor, e
+# no fim um texto da tese vai parar no chat de um terceiro so' para descobrir
+# que a janela nao foi associada.
+#
+# O ensaio tira o conteudo da equacao e deixa o encanamento. O briefing e' um
+# texto publico versionado aqui do lado, o nivel e' VERDE por construcao (nao
+# ha' o que classificar nem o que auditar) e a rodada e' UMA — sem sintese, sem
+# votacao, sem FINAL.md, porque nenhuma dessas coisas ensina nada sobre canos.
+#
+# O que NAO e' de mentira: a `rodada()` e' a mesma, o adaptador manual e' o
+# mesmo, os arquivos caem nos mesmos lugares. Um ensaio que passe prova o
+# caminho por onde a decisao real vai andar.
+#
+# E funciona deslogado. Para o vigia, "resposta" e' qualquer texto com pelo
+# menos 40 caracteres copiado de dentro da aba certa — nao e' preciso ter conta
+# em servico nenhum para descobrir se o clipboard chega ao arquivo certo.
+
+IDENT_ENSAIO = "ensaio"
+ENSAIO_MD = Path(__file__).parent / "ensaio.md"
+
+
+def _navegador() -> str:
+    """O mesmo criterio do `rice-torneio`, repetido aqui de proposito.
+
+    Importar aquele arquivo daqui seria pior: ele e' um script de desktop, com
+    efeitos no import, e o `torneio` roda tambem onde nao ha' compositor.
+    """
+    return os.environ.get("RICE_TORNEIO_NAVEGADOR") or (
+        "rice-zen-torneio" if shutil.which("rice-zen-torneio") else "zen-browser")
+
+
+def _rodando(marca: str) -> bool:
+    try:
+        r = subprocess.run(["pgrep", "-f", marca], capture_output=True, timeout=5)
+        return r.returncode == 0 and bool(r.stdout.strip())
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return False
+
+
+def _pre_voo(nomes: list[str]) -> tuple[list[tuple[bool, bool, str]], list[str]]:
+    """Checa o ambiente ANTES de prender voce esperando uma colagem.
+
+    Devolve (itens, jurados_validos); cada item e' (ok, essencial, texto).
+    Falhar aqui custa cinco segundos. Falhar depois de abrir as abas custa a
+    sua tarde, porque o transporte manual espera quatro horas antes de desistir.
+    """
+    itens: list[tuple[bool, bool, str]] = []
+
+    try:
+        hypr = subprocess.run(["hyprctl", "version"], capture_output=True,
+                              timeout=5).returncode == 0
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        hypr = False
+    itens.append((hypr, True, "hyprctl responde (sessao do Hyprland)"))
+
+    for exe, essencial, para_que in (
+            ("wl-copy", True, "poe o prompt no clipboard"),
+            ("wl-paste", True, "vigia o clipboard e recolhe a resposta"),
+            ("notify-send", False, "avisa quando cada jurado termina")):
+        itens.append((bool(shutil.which(exe)), essencial, f"{exe} — {para_que}"))
+
+    nav = _navegador()
+    achou = bool(shutil.which(nav))
+    sufixo = "" if nav == "rice-zen-torneio" else (
+        "  ← nao e' o perfil do torneio; as abas abrem na sua conta pessoal")
+    itens.append((achou, True, f"navegador `{nav}`{sufixo}"))
+
+    todos = adaptadores.carregar_jurados()
+    validos = []
+    for nome in nomes:
+        j = todos.get(nome)
+        if j is None:
+            itens.append((False, True, f"jurado `{nome}` nao existe em jurados.toml"))
+        elif j.transporte != "manual":
+            itens.append((False, True, f"jurado `{nome}` e' {j.transporte}, "
+                                       f"nao de navegador — fora do ensaio"))
+        elif not j.url:
+            itens.append((False, True, f"jurado `{nome}` sem url em jurados.toml"))
+        else:
+            validos.append(nome)
+            itens.append((True, True, f"jurado `{nome}` — {j.url}"))
+
+    itens.append((_rodando("wl-paste --watch"), False,
+                  "vigia de clipboard ja' de pe'  "
+                  "(senao, `rice-torneio janelas` o sobe)"))
+    return itens, validos
+
+
+def _relatorio(e: T.Estado, comeco: float, respostas: dict[str, str]) -> str:
+    """O que o ensaio MEDIU, em Markdown, para ficar na pasta.
+
+    Sai do que os dois lados gravaram — `log.jsonl` do torneio, `desktop.jsonl`
+    do compositor e do clipboard — e nunca de variaveis desta funcao. A
+    diferenca importa: um relatorio que afirmasse "prompt entregue pelo
+    clipboard" so' porque o ensaio terminou estaria assinando embaixo de um
+    caminho que talvez ninguem tenha exercitado. Aqui, o que nao tem registro
+    aparece como NAO EXERCITADO, que e' uma resposta diferente de "falhou".
+    """
+    eventos = []
+    arq = e.pasta / "desktop.jsonl"
+    if arq.exists():
+        for linha in arq.read_text().splitlines():
+            try:
+                eventos.append(json.loads(linha))
+            except json.JSONDecodeError:
+                continue
+
+    def de(tipo: str) -> list[dict]:
+        return [d for d in eventos if d.get("evento") == tipo]
+
+    capturas = {d["jurado"]: d for d in de("captura") if d.get("jurado")}
+    copias = {d["jurado"]: d for d in de("copiar") if d.get("jurado")}
+    abertura = de("janelas")[-1] if de("janelas") else {}
+
+    VIAS = {"janela": "pela janela focada",
+            "unico": "pelo unico pendente"}
+    prompt = len(T.modelo("r1.md", briefing=ENSAIO_MD.read_text()))
+    linhas = [f"# Ensaio do encanamento — {T.agora()}", "",
+              f"Briefing sintetico e publico, {len(ENSAIO_MD.read_text())} "
+              f"caracteres, e uma rodada so'. Nada da tese passou por aqui.",
+              "", f"Rodada inteira em {int(time.time() - comeco)}s.", "",
+              "| jurado | janela | prompt saiu por | resposta | dono resolvido |",
+              "|---|---|---|---|---|"]
+    for nome in e.jurados:
+        casou = nome in abertura.get("casaram", [])
+        janela = ("`rice-torneio janelas`" if casou else
+                  "a mao" if nome in abertura.get("faltaram", []) else "—")
+        saida = ("clipboard" + ("" if copias[nome].get("focou") else ", sem foco")
+                 if nome in copias else "—")
+        cap = capturas.get(nome, {})
+        linhas.append(
+            f"| `{nome}` | {janela} | {saida} | {len(respostas.get(nome, ''))} car. "
+            f"| {VIAS.get(cap.get('via'), 'arquivo posto a mao')} |")
+    linhas += ["", f"Prompt de {prompt} caracteres para cada um.", "",
+               "## O que este ensaio mediu", ""]
+
+    SIM, PARCIAL, NAO = "ok  ", "!   ", "nao "
+    provas = [
+        (SIM if len(respostas) == len(e.jurados) else PARCIAL,
+         f"prompt escrito e espera destravada pela chegada do arquivo — "
+         f"{len(respostas)}/{len(e.jurados)} jurados"),
+    ]
+    por_janela = [n for n, d in capturas.items() if d.get("via") == "janela"]
+    por_unico = [n for n, d in capturas.items() if d.get("via") == "unico"]
+    if por_janela:
+        provas.append((SIM, f"dono da resposta resolvido pela janela focada — "
+                            f"{', '.join(sorted(por_janela))}"))
+    if por_unico:
+        provas.append((PARCIAL, f"dono resolvido pelo fallback de pendente unico "
+                                f"({', '.join(sorted(por_unico))}) — acerta por "
+                                f"nao haver outro candidato e nao prova a "
+                                f"associacao janela<->jurado"))
+    sem_vigia = [n for n in e.jurados if n not in capturas]
+    if sem_vigia:
+        provas.append((NAO, f"vigia de clipboard nao participou de "
+                            f"{', '.join(sorted(sem_vigia))} — o arquivo de "
+                            f"resposta apareceu por outro caminho"))
+    provas.append((SIM if len(copias) == len(e.jurados) else
+                   PARCIAL if copias else NAO,
+                   f"prompt entregue pelo clipboard com `rice-torneio copiar` — "
+                   f"{len(copias)}/{len(e.jurados)}"))
+    if abertura:
+        provas.append((SIM if not abertura.get("faltaram") else PARCIAL,
+                       f"abas abertas e casadas por `rice-torneio janelas` "
+                       f"({abertura.get('navegador', '?')}) — "
+                       f"{len(abertura.get('casaram', []))} casada(s)"
+                       + (f", {len(abertura['faltaram'])} sem janela"
+                          if abertura.get("faltaram") else "")))
+    else:
+        provas.append((NAO, "abas abertas por `rice-torneio janelas` — nao "
+                            "exercitado nesta execucao"))
+
+    linhas += [f"    {marca}{texto}" for marca, texto in provas]
+    linhas += ["", "## O que ele nao prova", "",
+               "Nada sobre a QUALIDADE da deliberacao — nao houve deliberacao, "
+               "e o vencedor, a sintese e o `FINAL.md` nem sao chamados.", "",
+               "Nada sobre o caminho do CONTEUDO real, que antes de chegar aqui "
+               "passa pelo Claude local, pelo classificador de nivel, pelo "
+               "sanitizador e pelo auditor adversarial. Um ensaio verde nao diz "
+               "que uma decisao da tese pode sair da maquina."]
+    return "\n".join(linhas) + "\n"
+
+
+def cmd_ensaio(args: list[str]) -> int:
+    todos = adaptadores.carregar_jurados()
+    nomes = [n for n, j in todos.items() if j.titular and j.transporte == "manual"]
+    for i, a in enumerate(args):
+        if a == "--jurados" and i + 1 < len(args):
+            nomes = [n.strip() for n in args[i + 1].split(",")]
+    if not nomes:
+        return erro("nenhum jurado de navegador titular em jurados.toml")
+
+    itens, validos = _pre_voo(nomes)
+    print(f"{BOLD}pre-voo{RESET}")
+    for ok, essencial, texto in itens:
+        marca = f"{GREEN}ok{RESET}" if ok else (
+            f"{RED}X{RESET}" if essencial else f"{YELLOW}!{RESET}")
+        print(f"  {marca}  {texto}")
+    faltando = [t for ok, ess, t in itens if not ok and ess]
+    if faltando:
+        return erro("\nfalta o essencial — o ensaio pararia no meio:\n  · "
+                    + "\n  · ".join(faltando))
+    if "--so-checagem" in args:
+        print(f"\n{GREEN}ambiente pronto.{RESET} Rode sem `--so-checagem` "
+              f"para o ensaio de verdade.")
+        return 0
+
+    # Pasta limpa: sobra de ensaio anterior seria lida como resposta de agora,
+    # e a `rodada()` reaproveita o que ja' esta' respondido — o que e' certo
+    # numa retomada e errado num ensaio, que existe justamente para rodar de
+    # novo do zero.
+    pasta = T.RAIZ / IDENT_ENSAIO
+    if pasta.exists():
+        shutil.rmtree(pasta)
+
+    briefing = ENSAIO_MD.read_text()
+    e = T.Estado(ident=IDENT_ENSAIO, jurados=validos, rounds=1,
+                 criado_em=T.agora(), nivel=T.VERDE, ensaio=True)
+    T.gravar(e)
+    (e.pasta / "00-briefing.md").write_text(briefing)
+    T.registrar(e, "ensaio_aberto", jurados=validos)
+
+    print(f"\n{BOLD}ensaio aberto{RESET} — {', '.join(validos)}")
+    print(f"{DIM}briefing sintetico e publico; nada da tese entra aqui.{RESET}")
+    print(f"""
+{BOLD}o que fazer, noutro terminal{RESET}
+  1. rice-torneio janelas          abre uma aba por jurado e sobe os vigias
+  2. rice-torneio copiar <jurado>  poe o prompt no clipboard e foca a aba
+  3. cole (Ctrl+V) e envie — {DIM}ou nem envie: ver abaixo{RESET}
+  4. selecione a resposta e copie  {DIM}o vigia recolhe sozinho{RESET}
+
+{BOLD}sem conta nos servicos?{RESET} O ensaio funciona igual. Copie qualquer
+texto com mais de 40 caracteres de dentro da aba do jurado — a tela de login
+serve. O que esta' sendo medido e' se o clipboard chega ao arquivo certo, e
+isso nao depende de haver uma IA do outro lado.
+
+{DIM}`rice-torneio cancelar` solta a espera; `torneio ensaio` recomeca do zero.{RESET}
+""")
+
+    comeco = time.time()
+    try:
+        respostas = rodada(e, "ENSAIO", "r1",
+                           lambda _n: T.modelo("r1.md", briefing=briefing))
+    except T.Abortado as f:
+        e.fase = "ABORTADO"
+        e.motivo_aborto = str(f)
+        T.gravar(e)
+        T.registrar(e, "abortado", motivo=str(f))
+        return erro(f"ENSAIO ABORTADO: {f}\nestado preservado em {e.pasta}")
+
+    e.fase = "ENSAIO_CONCLUIDO"
+    T.gravar(e)
+    texto = _relatorio(e, comeco, respostas)
+    (e.pasta / "ENSAIO.md").write_text(texto)
+    T.registrar(e, "ensaio_concluido", jurados=list(respostas))
+    T.notificar("Ensaio concluido", "o encanamento respondeu; veja ENSAIO.md")
+    print(f"\n{GREEN}encanamento ok.{RESET} Relatorio em {e.pasta / 'ENSAIO.md'}\n")
+    print(texto)
+    return 0
 
 
 def cmd_rodar(args: list[str]) -> int:
@@ -985,7 +1263,9 @@ def cmd_host(args: list[str]) -> int:
     return 0
 
 COMANDOS = {"novo": cmd_novo, "briefing": cmd_briefing, "rodar": cmd_rodar,
-            "retomar": cmd_retomar, "estado": cmd_estado, "jurados": cmd_jurados, "noturno": cmd_noturno, "testar": cmd_testar, "host": cmd_host}
+            "retomar": cmd_retomar, "estado": cmd_estado, "jurados": cmd_jurados,
+            "ensaio": cmd_ensaio, "noturno": cmd_noturno, "testar": cmd_testar,
+            "host": cmd_host}
 
 
 def main() -> int:

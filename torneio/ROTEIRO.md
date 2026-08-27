@@ -24,6 +24,38 @@ Nada a fazer aqui; é só para você saber o que existe.
 
 ---
 
+## Parte 0.5 — ensaiar o encanamento (antes de qualquer coisa)
+
+O caminho de navegador tem peças móveis que o resto do sistema não tem: o
+compositor, o clipboard, a notificação. Descobrir que a janela não foi
+associada no meio de uma deliberação real custa caro — o briefing já passou
+pelo Claude local e pelo auditor, e você já colou texto da tese num chat.
+
+    torneio ensaio --so-checagem    # só o pré-voo: 5 segundos
+    torneio ensaio                  # o ensaio inteiro
+
+O briefing do ensaio é sintético e público (`torneio/ensaio.md`): uma pergunta
+de engenharia sobre política de retentativa HTTP. **Nada da tese passa por
+aqui** — não há classificação nem auditoria porque não há o que proteger.
+É uma rodada só; não há síntese, votação nem `FINAL.md`.
+
+**Funciona sem conta nenhuma.** Para o vigia, "resposta" é qualquer texto com
+mais de 40 caracteres copiado de dentro da aba certa — a tela de login serve.
+O que se mede é se o clipboard chega ao arquivo certo, e isso independe de
+haver uma IA do outro lado.
+
+No fim ele escreve `~/.local/share/torneio/ensaio/ENSAIO.md`, que diz o que
+**mediu** — e nomeia o que não foi exercitado, em vez de dar por certo. Um item
+merece atenção especial: `dono resolvido pelo fallback de pendente único` não é
+aprovação. Significa que só havia um candidato e o acerto não prova a
+associação janela↔jurado; é a associação por janela focada que precisa aparecer
+como `ok` antes de você confiar numa rodada com três abas abertas.
+
+A pasta `ensaio` é apagada e recriada a cada execução, e `torneio novo ensaio`
+é recusado justamente por isso.
+
+---
+
 ## Parte 1 — contas do torneio (só você faz)
 
 O perfil separado existe por causa do risco de **atribuição**: logado numa conta
@@ -93,11 +125,18 @@ Os identificadores vêm do `DECISION_REGISTER` da tese, no formato `<lote>.<n>`
 (53 ao todo, de `1.1` a `5.4`).
 
 Para o **primeiro teste**, use uma decisão claramente VERDE, para exercitar o
-caminho externo inteiro sem expor nada:
+caminho externo inteiro sem expor nada.
 
-    3.1    # Padrão matemático unificado — notação e convenções
+**A `3.1` não serve, ao contrário do que este roteiro dizia até 27/08/2026.**
+Medido: ela classifica AMARELO e o auditor devolve **BLOQUEAR**. A pergunta é
+de governança de especificação, mas o briefing gerado arrasta a arquitetura
+inteira junto — o auditor reconstruiu o achado inédito com confiança alta,
+reimplementável, e ainda deduziu o perfil prospectivo dos participantes.
+Nenhuma das seis subperguntas dependia disso. O portão fez o que devia; o que
+falta é um briefing mais abstrato, e ele ainda não existe.
 
-É engenharia e escrita, sem dado de participante e sem achado inédito.
+Enquanto isso, o encanamento se testa pela Parte 0.5, que não gasta decisão
+nenhuma.
 
 ### 4.2 — ver o briefing ANTES de qualquer coisa
 

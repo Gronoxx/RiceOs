@@ -49,7 +49,10 @@ def permite_externo(nivel: str) -> bool:
 
 
 FASES = ["NOVO", "BRIEFING", "ROUND_1", "ROUND_2", "ROUND_2_1",
-         "VOTACAO", "FINAL", "AGUARDANDO_APROVACAO"]
+         "VOTACAO", "FINAL", "AGUARDANDO_APROVACAO",
+         # Fora da linha acima: o ensaio nao delibera. Ele para na primeira
+         # rodada, de proposito, e nunca produz FINAL.md.
+         "ENSAIO", "ENSAIO_CONCLUIDO"]
 
 ETIQUETAS = "ABCDEFGH"
 
@@ -72,6 +75,11 @@ class Estado:
     # reprocessar o briefing.
     nivel: str = ""
     auditoria: dict = field(default_factory=dict)
+    # Ensaio do encanamento, nao deliberacao: briefing sintetico e publico, uma
+    # rodada so', sem votacao e sem FINAL.md. Fica no estado para que qualquer
+    # coisa que leia a pasta depois — o widget, o relatorio, voce daqui a um mes
+    # — nao precise deduzir isso pelo nome da decisao.
+    ensaio: bool = False
 
     @property
     def pasta(self) -> Path:

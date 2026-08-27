@@ -3,7 +3,7 @@
 O que ficou em aberto, com contexto suficiente para retomar sem reler o
 histórico. Ordenado por quem precisa agir, não por importância.
 
-Última revisão: 25/08/2026.
+Última revisão: 27/08/2026.
 
 ---
 
@@ -64,6 +64,40 @@ o arquivo e continua funcionando, e o `rice-doctor` marca com `!`, não com `X`.
 ## Torneio — falta só o seu lado
 
 O sistema está pronto; o roteiro completo está em `torneio/ROTEIRO.md`.
+
+**Ensaiado em 27/08/2026, e o encanamento está inteiro verde.** O caminho de
+navegador foi exercitado pela primeira vez com `torneio ensaio` — briefing
+sintético e público, uma rodada, nada da tese. Passaram todos os passos:
+`rice-torneio janelas` abriu as duas abas no perfil do torneio e casou cada
+janela com seu jurado (as duas nasceram com o título "Zen Browser", o que
+confirma na prática por que a associação não pode ser por título);
+`rice-torneio copiar` entregou o prompt pelo clipboard e focou a aba certa; o
+vigia resolveu o dono **pela janela focada** com os dois jurados pendentes ao
+mesmo tempo, que é a desambiguação que importa; o cancelamento soltou a espera
+e deixou o estado `ABORTADO` limpo. Relatório em
+`~/.local/share/torneio/ensaio/ENSAIO.md`.
+
+Dois defeitos saíram do ensaio, ambos corrigidos:
+
+- **`rice-torneio fechar` podia fechar uma janela sua.** Ele focava e chamava
+  `hl.dsp.window.close()` sem alvo. Com endereço obsoleto no mapa, o foco falha
+  em silêncio — `hl.dsp.focus` avisa `window not found` e o dispatch ainda sai
+  com sucesso — e o `close` acerta o que estiver na frente. Aconteceu de
+  verdade: fechou uma janela do Zen sem relação com o torneio. Agora o `close`
+  leva seletor (`hl.dsp.window.close({ window = ... })`, que ele aceita, ao
+  contrário do que o comentário antigo afirmava) e o foco é confirmado antes.
+  O `copiar` também confirma, porque colar o briefing na janela errada tem o
+  mesmo tipo de dano.
+- **Cada cópia gerava duas capturas.** O `cliphist store`, que também vigia o
+  clipboard nesta máquina, re-oferece o conteúdo depois de arquivá-lo e o
+  `wl-paste --watch` dispara outra vez. Conteúdo idêntico ao já gravado passou
+  a ser ignorado.
+
+**A decisão `3.1`, sugerida abaixo para estrear, não passa.** Medido no mesmo
+dia: classifica AMARELO e o auditor devolve BLOQUEAR, tendo reconstruído o
+achado inédito com confiança alta a partir do briefing gerado. Não é falha do
+portão — é o portão funcionando. O que falta é um briefing que responda às seis
+subperguntas de governança sem descrever a arquitetura, e ele não existe ainda.
 
 1. **Contas dedicadas** no ChatGPT e no Gemini, dentro do perfil `torneio` do
    Zen (`rice-zen-torneio`), com treino e histórico **desligados** em cada
