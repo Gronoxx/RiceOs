@@ -125,16 +125,20 @@ Como não achei a causa, o documento passou a ilustrar a troca de cor com
 descobrir qual arquivo o `KIconLoader` escolhe de fato — o `folder.svg` de
 `places/scalable` não é o que aparece na tela.
 
-### `docs/rice-vista.html` mostra um lançador que não existe mais
-A captura do menu de aplicativos traz o campo "digite para filtrar, ou clique
-num ícone" e o contador "56 apps". Hoje `Super+Espaço` abre o `nwg-drawer`
-(`hyprland.lua:328`), cujo campo diz "Type to search" e que mostra fileira de
-categorias. Medido em 26/08/2026: `-lang pt` não muda esse texto, então a frase
-antiga não vinha dele. A imagem documenta uma versão anterior.
+### `docs/rice-vista.html`: resolvido em 27/08/2026
+A captura do menu de aplicativos trazia o campo "digite para filtrar, ou clique
+num ícone" e o contador "56 apps". Não era só uma versão anterior da interface:
+era um lançador **aposentado**. Hoje `Super+Espaço` abre o `nwg-drawer`
+(`hyprland.lua:328`), residente desde a inicialização — o
+`shell/AppsButton.qml:46` diz isso com todas as letras, e não existe mais
+lançador próprio em QML.
 
-Não refiz: substituir por uma captura atual exigiria reescrever a legenda, que
-descreve a célula alta e a fonte do campo daquela versão. Quem for mexer decide
-entre atualizar imagem e legenda juntas ou remover a figura.
+Refeita a captura na sessão viva e reescrita a legenda junto, que era exatamente
+o custo que travava o item: ela descrevia a célula alta e a fonte do campo
+daquela versão. A figura nova mostra o campo de busca no topo, a fileira de
+categorias, os favoritos na primeira linha e o rodapé `61 entries (+152 hidden)`.
+A barra do Quickshell foi recortada, para manter o enquadramento das outras
+figuras da seção.
 
 ### ThemePicker duplica se houver um segundo monitor
 `Bar` é instanciado por tela (`Variants` sobre `Quickshell.screens`), e o
@@ -142,11 +146,16 @@ entre atualizar imagem e legenda juntas ou remover a figura.
 alvo `tema`, e o segundo é ignorado. Hoje é inofensivo porque só há um monitor;
 se você plugar outro, o seletor precisa sair do `Bar` para o `shell.qml`.
 
-### `docs/arquitetura.html` documenta `--verify-config` como validador
-Ele dá **falso positivo** com plugin carregado: acusa `plugin.hyprbars.*` como
-chave desconhecida e sai com código 1, enquanto o compositor em execução aceita
-a mesma config. A verificação boa é `hyprctl configerrors` na sessão viva. O
-documento precisa dizer isso.
+### `docs/arquitetura.html`: resolvido em 27/08/2026
+`Hyprland --verify-config` dá **falso positivo** com plugin carregado. Medido de
+novo em 27/08/2026, e é pior do que estava registrado: além de acusar as treze
+chaves `plugin.hyprbars.*` como desconhecidas, ele quebra o Lua logo depois em
+`attempt to index a nil value (field 'hyprbars')` e sai com código 1 — enquanto
+`hyprctl configerrors` devolve vazio na sessão viva, com o hyprbars carregado.
+
+A receita "Adicionar uma tecla" e o resumo de comandos passaram a usar
+`hyprctl configerrors`, e uma caixa de aviso no documento explica por que o
+`--verify-config` não serve aqui.
 
 ### Clique numa janela sob o Zen maximizado — não confirmado
 O botão verde deixou de usar o modo tela cheia do compositor (`rice-maximize`),
