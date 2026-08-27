@@ -955,12 +955,23 @@ READ_ONLY_TOOLS = { ..., "contar_arquivos" }
 
       <div class="recipe">
         <h4><span class="tag">Atalho</span> Adicionar uma tecla</h4>
-        <p>No <code>hypr/hyprland.lua</code>. Valide antes de aplicar — a configuração é Lua e um erro de sintaxe derruba a sessão.</p>
+        <p>No <code>hypr/hyprland.lua</code>. Valide depois de recarregar — a configuração é Lua e um erro de sintaxe derruba a sessão.</p>
         <pre><code>hl.bind(mod .. " + G", hl.dsp.exec_cmd("meu-comando"),
         { description = "o que isso faz" })
 
-<span class="c"># validar sem iniciar sessão:</span>
-Hyprland --verify-config</code></pre>
+<span class="c"># a verificação que vale, na sessão viva:</span>
+hyprctl configerrors</code></pre>
+        <div class="note warn" style="margin-bottom:0">
+          <span class="lbl">Não use <code>Hyprland --verify-config</code></span>
+          <p>
+            Ele valida num processo que <strong>não carrega os plugins</strong>: acusa
+            as treze chaves <code>plugin.hyprbars.*</code> como desconhecidas e logo
+            depois quebra o Lua em <code>attempt to index a nil value (field
+            'hyprbars')</code>, saindo com código 1. É falso positivo. Medido em 27 de
+            agosto de 2026: com o hyprbars carregado, o compositor em execução aceita a
+            mesma configuração e <code>hyprctl configerrors</code> devolve vazio.
+          </p>
+        </div>
       </div>
     </section>
 
@@ -1054,7 +1065,7 @@ rice-switch-session                      <span class="c">alternar sessões abert
 jarvis "pergunta" · --sim · --undo       <span class="c">agente</span>
 jarvis --test                            <span class="c">autoteste de segurança</span>
 shell/shaders/build.sh [nome]            <span class="c">compilar shaders</span>
-Hyprland --verify-config                 <span class="c">validar sem iniciar</span></code></pre>
+hyprctl configerrors                     <span class="c">validar a config na sessão viva</span></code></pre>
     </section>
 
     <footer>
