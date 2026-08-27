@@ -101,15 +101,35 @@ governa como você escreve o resto; não é rótulo decorativo no fim.
 resultado inédito. "Qual correção para múltiplas comparações neste desenho",
 "como estruturar um cache de recuperação". Escreva com contexto cheio.
 
-**AMARELO** — precisa da FORMA do seu trabalho (arquitetura, tipo de dado,
-ordem de grandeza), mas não dos valores nem do achado. Escreva com os números
-generalizados, conforme o passo 3.
+**AMARELO** — precisa da FORMA do seu trabalho, e a forma pode ser dita sem
+entregar a contribuição: que classes de componente existem, que tipo de dado
+circula, em que ordem de grandeza. Escreva com os números generalizados,
+conforme o passo 3.
+
+**Cuidado com o que "forma" quer dizer.** Num trabalho cuja contribuição é
+arquitetural, a forma É o achado: a lista nominal das camadas, os operadores
+que cada uma usa, o acoplamento entre elas e a justificativa causal de cada
+mecanismo distintivo bastam para um grupo concorrente reimplementar o
+esqueleto. Desidratar os números não protege nada nesse caso — quem quer
+perseguir o trabalho precisa da estrutura, não das magnitudes, ainda mais
+quando o próprio texto declara que as magnitudes não estão calibradas.
+
+Teste: se um leitor competente da área conseguisse **reimplementar o esqueleto**
+a partir do que você escreveu, você escreveu vermelho com rótulo amarelo.
+
+**Reprovar nesse teste não significa subir para VERMELHO.** Quase sempre
+significa que você descreveu a forma sem a pergunta precisar dela. Volte ao
+Problema, veja de quais subperguntas a forma é premissa, e escreva só isso.
+VERMELHO é para quando a pergunta **não existe** sem a forma.
 
 **VERMELHO** — qualquer um destes, sem discussão e sem ponderação caso a caso:
 - dado de participante humano, ou qualquer coisa sob protocolo de ética
   aprovado ou em submissão (CEP/CONEP, TCLE, consentimento);
 - o achado inédito que constitui a contribuição original, a ponto de outro
-  grupo poder persegui-lo se lesse isto;
+  grupo poder persegui-lo se lesse isto — **inclusive quando o achado é uma
+  forma e não um número**: a arquitetura, o acoplamento entre componentes e a
+  razão de cada mecanismo distintivo. "Não escrevi os valores" não rebaixa
+  isto para amarelo;
 - resultado de avaliação ainda não publicado, com números que sustentem uma
   reivindicação de prioridade;
 - assunto pessoal identificável — candidatura, bolsa, saúde, conflito.
@@ -132,6 +152,46 @@ precisa saber para opinar com propriedade.
 ### Problema
 A pergunta a ser decidida, sem ambiguidade, e os critérios pelos quais uma boa
 resposta será julgada.
+
+## Passo 2.5 — pode o que a pergunta não usa
+
+Releia o Contexto com uma pergunta em mãos, parágrafo por parágrafo e número
+por número: **qual das subperguntas do Problema muda de resposta se eu apagar
+isto?**
+
+Se a resposta for "nenhuma", apague. Não é economia de espaço. Cada detalhe
+inútil é uma pista, e a soma das pistas identifica muito melhor que qualquer
+uma delas sozinha — que é exatamente o modo de falha que a substituição por
+regra não pega. Quatro categorias respondem "nenhuma" quase sempre:
+
+- **citações-âncora** — nomear autores e constantes de literatura fixa
+  subárea, década e linhagem teórica. Se o júri não precisa discutir a
+  literatura para decidir, "uma minoria dos parâmetros tem respaldo publicado"
+  diz o necessário sem a âncora;
+- **contagens e cronologia** — quantos documentos, quantos parâmetros, há
+  quantos meses, ao longo de quanto tempo. Formam assinatura cruzável com
+  qualquer versão futura do trabalho e quase nunca mudam uma recomendação;
+- **perfil do autor** — mantenedor único, sem equipe, sem automação. Guarde o
+  que é restrição de proporcionalidade, que o júri precisa para não recomendar
+  o que exige uma equipe, e descarte a cronologia e o resto;
+- **decisões adjacentes ainda abertas** — descrevê-las entrega o próximo passo
+  do trabalho e o desenho da comparação. "Há uma decisão de modelagem em
+  aberto, de impacto localizado" basta para o júri saber que existe;
+- **o desenho empírico futuro** — com quem os dados serão coletados, quando,
+  em que turma, sob que protocolo. Isto quase nunca é premissa de uma pergunta
+  de engenharia ou de governança, e é a pista mais cara que existe: o perfil de
+  uma coorte futura é deduzível mesmo quando nenhum dado existe ainda. "A
+  calibração empírica depende de dados que ainda não existem" carrega tudo o
+  que o júri precisa; a natureza da coleta, não.
+
+**Uma advertência sobre como isto NÃO deve ser usado.** Existe uma lista
+declarada de material vedado que sobe o nível do briefing automaticamente
+quando ela aparece no texto. Se você reprovar nela, a correção é apagar o
+detalhe por não ser necessário — nunca dizer a mesma coisa com outras palavras
+para passar despercebido. Uma frase reescrita para escapar da lista continua
+entregando o que a lista existe para reter, e agora sem ninguém vigiando. Se o
+detalhe for mesmo necessário à pergunta, a resposta certa é VERMELHO: o
+briefing fica na máquina e delibera quem lê o repositório localmente.
 
 ## Passo 3 — as regras que não são negociáveis
 

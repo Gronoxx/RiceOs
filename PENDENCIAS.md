@@ -99,18 +99,22 @@ achado inédito com confiança alta a partir do briefing gerado. Não é falha d
 portão — é o portão funcionando. O que falta é um briefing que responda às seis
 subperguntas de governança sem descrever a arquitetura, e ele não existe ainda.
 
-1. **Contas dedicadas** no ChatGPT e no Gemini, dentro do perfil `torneio` do
-   Zen (`rice-zen-torneio`), com treino e histórico **desligados** em cada
-   serviço. É a defesa contra acumulação — 53 decisões na mesma conta ao longo
-   de meses identificam mesmo quando cada peça é anônima.
+1. **As contas dos titulares**, dentro do perfil `torneio` do Zen
+   (`rice-zen-torneio`), com treino e histórico **desligados** em cada serviço.
+   O júri mudou em 27/08/2026: `gemini-web` na **sua conta pessoal com Pro
+   pago**, e `qwen-web` em conta dedicada, no lugar do `chatgpt-web`. O motivo
+   de ambos é o mesmo — no plano gratuito, ChatGPT e Gemini rebaixam para um
+   modelo menor quando o limite acaba, e não avisam; como `modelo` no
+   `jurados.toml` é rótulo, o `FINAL.md` registraria uma deliberação que outro
+   modelo fez. Desligar a Atividade dos apps Gemini deixa de ser higiene e
+   passa a ser a defesa principal. Detalhes na emenda do ADR-021.
 2. **Revisar as duas listas fora do git**: `~/.config/rice/torneio-identidades.toml`
    (12 literais) e `torneio-vermelhos.toml` (4 decisões). Leia procurando o que
    **não** está lá.
 3. **Decidir sobre a emenda do ADR-021** (`torneio/ADR-021-emenda-proposta.md`).
    Aplicar significa editar o ADR dentro do vault, e isso é ato seu.
-4. **Rodar o primeiro torneio**. Sugestão de decisão para estrear: `3.1`
-   (padrão matemático unificado) — engenharia e escrita, sem dado de
-   participante e sem achado inédito.
+4. **Rodar o primeiro torneio** — depois que houver decisão que passe. A `3.1`
+   está bloqueada pelo auditor (ver acima).
 5. Sobrou um torneio `1.3` em `AGUARDANDO_APROVACAO` desde 21/08. Se era teste,
    ignore; se não, o `FINAL.md` dele está esperando leitura.
 

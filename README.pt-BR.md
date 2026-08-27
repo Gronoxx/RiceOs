@@ -267,9 +267,15 @@ ato humano.
 | `api` | sobra dos experimentos | chave propria, nao e' o caminho |
 
 O juri de navegador existe por duas razoes. Pela web voce usa os modelos
-completos (Gemini 3.1 Pro, GPT-5, Kimi K3) de graca, enquanto por API os
+completos (Gemini 3.1 Pro, Qwen3.8-Max, Kimi K3) de graca, enquanto por API os
 mesmos custariam caro ou nem existem em tier gratuito. E o custo em dinheiro
 fica **zero**, que foi o que decidiu a arquitetura.
+
+Com uma ressalva que so' aparece no uso: nos planos gratuitos, esgotado o
+limite do modelo forte, ChatGPT e Gemini nao recusam — respondem com um modelo
+menor e nao dizem. Como `modelo` no `jurados.toml` e' rotulo, e quem escolhe e'
+voce na interface, o `FINAL.md` registraria uma deliberacao que outro modelo
+fez. Foi o que tirou o ChatGPT da titularidade em 27/08/2026.
 
 Nada aqui interage com servico nenhum. O sistema poe texto no clipboard,
 abre janelas do compositor, le arquivos e compara pixels da propria tela. Quem

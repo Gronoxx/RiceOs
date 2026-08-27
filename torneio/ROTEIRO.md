@@ -20,7 +20,7 @@ Nada a fazer aqui; é só para você saber o que existe.
 | `rice-zen-torneio` | embrulho de uma linha: `zen-browser -P torneio` |
 | `rice-torneio` | passa a abrir as abas nesse perfil por padrão |
 | Jurado local | `torneio testar claude` responde (3,3s no teste) |
-| Júri titular | `claude` (local) · `chatgpt-web` · `gemini-web` |
+| Júri titular | `claude` (local) · `gemini-web` · `qwen-web` |
 
 ---
 
@@ -66,17 +66,34 @@ Abra o perfil:
 
     rice-zen-torneio
 
-Nele, crie ou entre com contas **que existam só para isto** nos dois titulares:
+**O júri titular mudou em 27/08/2026.** O `chatgpt-web` saiu para a reserva e o
+`qwen-web` entrou, porque o plano gratuito do ChatGPT dá poucas mensagens de
+GPT-5 e, esgotadas, responde com um modelo menor sem dizer — o `FINAL.md`
+registraria "GPT-5" para uma deliberação que outro modelo fez. Os titulares de
+navegador hoje são:
 
-- <https://chatgpt.com/>
-- <https://gemini.google.com/app>
+| jurado | endereço | conta |
+|---|---|---|
+| `gemini-web` | <https://gemini.google.com/app> | **a sua pessoal, com Pro pago** |
+| `qwen-web` | <https://chat.qwen.ai/> | dedicada, com o Gmail novo |
 
-E desligue o que alimenta treino e histórico. Os menus mudam de nome com o
-tempo; procure por:
+O Gemini é a exceção deliberada, e o motivo está na emenda do ADR-021: a conta
+gratuita rebaixa para Flash depois de algumas mensagens Pro por dia, pelo mesmo
+mecanismo silencioso que tirou o ChatGPT. Assumido em troca: as decisões ficam
+amarradas à sua identidade real do lado do Google. O que protege o conteúdo são
+as outras cinco camadas, não a conta.
 
-- **ChatGPT** → Configurações → Controles de dados → *melhorar o modelo para
-  todos* **desligado**.
-- **Gemini** → Atividade → *Atividade nos apps Gemini* **desligada**.
+No Qwen a separação é grátis — não há Pro a perder — então lá vale a conta
+dedicada. A diferença prática é só qual e-mail a Alibaba recebe.
+
+**Desligue o que alimenta treino e histórico** nas duas. Os menus mudam de nome
+com o tempo; procure por:
+
+- **Gemini** → Atividade → *Atividade nos apps Gemini* **desligada**. Na conta
+  pessoal isto deixa de ser higiene e passa a ser a defesa principal.
+- **Qwen** → configurações de dados/privacidade da conta.
+- Se um dia promover o **ChatGPT** de volta: Configurações → Controles de dados
+  → *melhorar o modelo para todos* **desligado**.
 
 Isso não é paranoia decorativa: são 53 decisões passando pela mesma conta ao
 longo de meses. Cada briefing pode ser anônimo e **o conjunto não ser** — é o

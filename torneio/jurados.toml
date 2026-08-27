@@ -131,13 +131,36 @@ nome       = "gemini-web"
 transporte = "manual"
 modelo     = "Gemini 3.1 Pro"
 titular    = true
+# CONTA PESSOAL, com Pro pago — decidido em 27/08/2026, contra o que a emenda
+# do ADR-021 dizia. O motivo esta' registrado la'; o resumo e' que a conta
+# gratuita rebaixa para Flash depois de algumas mensagens Pro por dia, sem
+# dizer, e um jurado que rebaixa em silencio corrompe o registro pelo mesmo
+# motivo que tirou o `chatgpt-web` da titularidade.
+#
+# Consequencia que vale ter escrita aqui: **as decisoes deste torneio ficam
+# amarradas a identidade real do Gustavo do lado do Google.** O que protege o
+# conteudo sao as outras cinco camadas, nao esta conta.
+#
+# Ligar a Atividade dos apps Gemini nesta conta desfaz metade do arranjo.
 url        = "https://gemini.google.com/app"
 
 [[jurado]]
 nome       = "chatgpt-web"
 transporte = "manual"
 modelo     = "GPT-5"
-titular    = true
+# Rebaixado a reserva em 27/08/2026, a pedido do Gustavo, que usa os dois no
+# dia a dia: o plano gratuito do ChatGPT da' poucas mensagens de GPT-5 por
+# janela, e o Qwen entrega mais e melhor no mesmo preco.
+#
+# O que fecha o caso nao e' a quantidade, e' o modo de falhar. Esgotado o
+# limite, o ChatGPT nao recusa: ele responde com um modelo menor, sem dizer.
+# Como `modelo` aqui e' rotulo — quem escolhe e' voce, na interface —, o
+# FINAL.md registraria "GPT-5" para uma deliberacao que outro modelo fez. Um
+# jurado que trava e' um problema visivel; um que rebaixa em silencio corrompe
+# o registro, e o registro e' o produto.
+#
+# Promover de volta e' esta linha: `titular = true`.
+titular    = false
 url        = "https://chatgpt.com/"
 
 [[jurado]]
@@ -148,10 +171,26 @@ titular    = false
 url        = "https://www.kimi.com/"
 
 [[jurado]]
+nome       = "deepseek-web"
+transporte = "manual"
+# Rotulo generico de proposito, como o `glm-web`: o campo `modelo` nao escolhe
+# nada — quem escolhe e' voce, na interface — e escrever uma versao que eu nao
+# verifiquei faria o FINAL.md afirmar o que ninguem conferiu.
+modelo     = "DeepSeek"
+titular    = false
+# Conta criada pelo Gustavo no perfil `torneio` em 27/08/2026, junto com Kimi e
+# Qwen; endereco confirmado por ele no mesmo dia.
+url        = "https://chat.deepseek.com/"
+
+[[jurado]]
 nome       = "qwen-web"
 transporte = "manual"
 modelo     = "Qwen3.8-Max"
-titular    = false
+# Titular desde 27/08/2026, no lugar do `chatgpt-web`. Pela web e' o mesmo
+# modelo que a API negava com AccessDenied.Unpurchased, de graca e sem a cota
+# apertada do concorrente. Terceira familia do juri: Anthropic, Google e
+# Alibaba nao erram pelos mesmos motivos, que e' o que um juri quer.
+titular    = true
 url        = "https://chat.qwen.ai/"
 
 [[jurado]]

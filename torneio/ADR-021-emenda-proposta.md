@@ -84,6 +84,38 @@ valem as três medidas fora do código.
 mesmo perfeitamente anonimizado. Mitigação: perfil de navegador e contas
 dedicadas ao torneio.
 
+**Emenda de 27/08/2026 — a mitigação vale para o Qwen, não para o Gemini.**
+Decisão do Gustavo, tomada com o custo à vista: o `gemini-web` roda na conta
+**pessoal**, com Gemini Pro pago; o `qwen-web` roda em conta dedicada.
+
+O que forçou a mudança foi um modo de falha que esta seção não previa. Nos
+planos gratuitos, ChatGPT e Gemini não recusam quando o limite do modelo forte
+acaba — eles respondem com um modelo menor e não dizem. Como `modelo` no
+`jurados.toml` é rótulo, e quem escolhe é o humano na interface do chat, o
+`FINAL.md` registraria uma deliberação de "Gemini 3.1 Pro" que o Flash fez.
+Isso não é perda de qualidade: é o registro afirmando algo falso, e o registro
+é o produto. Foi o mesmo raciocínio que tirou o `chatgpt-web` da titularidade
+no mesmo dia.
+
+Assumido em troca: **o corpus das decisões fica associado à identidade real do
+Gustavo do lado do Google**, com alta confiança e ao longo de meses. Três coisas
+sustentam essa escolha, e nenhuma sozinha:
+
+1. A separação por conta nova já era **parcial**: a verificação por telefone
+   liga a conta dedicada à pessoal do lado do provedor, num passo.
+2. A conta dedicada é a mais fraca das camadas deste sistema. As outras cinco
+   agem sobre o *conteúdo* — classificação, lista vermelha, sanitização,
+   auditoria adversarial, conferência humana — e foram elas que barraram a
+   decisão `3.1` em 27/08/2026, com o auditor reconstruindo o achado inédito.
+   A conta só esconde *quem perguntou*.
+3. É a única camada cujo preço é pago em qualidade de deliberação.
+
+**Isto não dispensa desligar a Atividade dos apps Gemini na conta pessoal.**
+Sem isso, o arranjo perde a metade que ainda protege: o conteúdo deixa de ser
+efêmero e passa a alimentar histórico e treino, agora sob o nome do autor.
+A mitigação de **acumulação** — chat novo por decisão, rótulos salgados — segue
+valendo palavra por palavra, e fica mais importante, não menos.
+
 **Clipboard.** O briefing e as respostas passam pelo clipboard, e um gerenciador
 de histórico guarda ambos. É local, não é invisível.
 
