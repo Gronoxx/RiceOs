@@ -12,3 +12,9 @@ shell/shaders/compiled/
 # Prazos reais: moram em ~/.config/rice/thesis-prazos.toml, nunca aqui.
 # Ver thesis/prazos.example.toml para o formato.
 thesis/prazos.toml
+
+# Segredos: moram em ~/.config/rice/secrets.env, nunca aqui.
+# O torneio/jurados.toml guarda so' o nome da variavel de ambiente.
+secrets.env
+.env
+*.secret
